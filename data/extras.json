@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T23:51:50.231Z",
+  "updated": "2026-12-08T21:57:47.243Z",
   "season": 2027,
   "sources": {"salary":"Basketball-Reference","wingspan":"Crafted NBA and the NBA Draft Combine"},
   "players": {
@@ -477,6 +477,7 @@
     "5106262": {"nm":"Zuby Ejiofor","tid":"1","no":"20","pos":"F","pay":[[2027,3453360],[2028,3626160],[2029,3798360,"T"],[2030,6445818,"T"]],"gtd":7079520,"tm":"ATL","wing":86,"wht":79.5},
     "5106268": {"nm":"Nae'Qwan Tomlin","tid":"5","no":"35","pos":"F","pay":[[2027,2411090]],"gtd":2411090,"tm":"CLE"},
     "5106283": {"nm":"Dillon Mitchell","tid":"2","no":"20","pos":"F","wing":82.5,"wht":78.75},
+    "5106708": {"nm":"John Ukomadu","tid":"27","no":"14","pos":"F"},
     "5107157": {"nm":"Ryan Conwell","tid":"14","no":"4","pos":"G","pay":[[2027,1357763],[2028,2294370],[2029,2694363,"T"]],"gtd":3652133,"tm":"MIA","wing":79,"wht":74},
     "5107173": {"nm":"Danny Wolf","tid":"17","no":"2","pos":"F","pay":[[2027,2941440],[2028,3081840,"T"],[2029,5559640,"T"]],"gtd":6023280,"tm":"BKN","wing":86.25,"wht":80.5},
     "5107199": {"nm":"Daniss Jenkins","tid":"8","no":"24","pos":"G","pay":[[2027,4000000,"T"]],"gtd":4000000,"tm":"DET"},
