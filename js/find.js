@@ -144,6 +144,7 @@ const PAGES = [
   ['news', 'Injuries & News', 'injuries|injury report|news|headlines'],
   ['teams', 'Teams', 'teams|power rankings|net rating|all teams'],
   ['players', 'Players', 'players|all players|payroll|salaries'],
+  ['compare', 'Compare players', 'compare|comparison|head to head|player comparison'],
   ['facts', 'Fun Facts', 'fun facts|facts|trivia|records'],
   ['games', 'Games', 'mini games|quiz|guess the player|trivia game'],
   ['videos', 'Videos', 'videos|podcasts|interviews|youtube|highlights|breakdowns'],
@@ -185,6 +186,13 @@ function teamPair(text) {
   return best && best[1] >= 70 ? [found[0], best[0]] : null;
 }
 const QUESTION = /^(who|what|whats|when|where|which|how|is|are|does|did|can|will|should|why|show|list|compare)\b|\b(leaders?|leading|mvp|best|most|top|worst|average|averages|vs|better|odds|record|standings|rank|ranking|series|streak|plus minus)\b/;
+// Players by name, best match first (the Compare tab's pickers use it too)
+F.players = text => {
+  const q = norm(text).split(' ').filter(w => w && !/^(vs|v|versus|or|and)$/.test(w)).join(' ');
+  if (q.replace(/ /g, '').length < 2) return [];
+  const qw = (NICK[q] || q).split(' ');
+  return people().map(p => ({ p, f: nameFit(qw, p.words) })).filter(x => x.f && x.p.stats).sort((a, b) => b.f - a.f || b.p.stats.pts - a.p.stats.pts).map(x => x.p);
+};
 F.search = raw => {
   const q = norm(raw), words = q.split(' ').filter(Boolean);
   if (!q) return [];
@@ -229,6 +237,9 @@ F.search = raw => {
     }
   }
   pageFit(text).forEach(x => items.push(x));
+  // "curry vs doncic": the two of them side by side on the Compare tab
+  const sides = q.split(/ (?:vs|v|versus|or) /);
+  if (sides.length === 2 && !pair) { const [x, y] = sides.map(s => F.players(s.replace(/^compare /, ''))[0]); if (x && y && x !== y) items.push({ k: 'page', tab: `compare/${x.id}-${y.id}`, label: `Compare ${x.name} and ${y.name}`, score: 140 }); }
   DAYS.forEach(([re, off, label]) => { if (re.test(q) && !items.some(i => i.k === 't' || i.k === 'p' || i.k === 'm')) items.push({ k: 'day', off, label, score: 75 }); });
   // The question itself: first when it reads like one and nothing named fits well, left off when a name fits exactly
   const best = items.reduce((m, i) => Math.max(m, i.score), 0), question = QUESTION.test(q);
@@ -251,9 +262,9 @@ const atOrVs = (g, teamId) => g.home.id === teamId ? 'vs' : '@';
 const gameBtn = g => g.state === 'in' ? 'Open the live game' : g.state === 'pre' ? 'Game preview' : isPP(g) ? 'Open the game' : 'Box score';
 const openGame = (g, label = 'Open game') => `<button class="btn primary sm" data-act="fd-open" data-k="g" data-id="${esc(g.id)}">${label}</button>`;
 // One line about a schedule event: "Thu, Nov 6 · vs NYK · W 118-110" (the result hidden in spoiler mode)
-function eventText(e) {
+function eventText(e, strict) {
   const opp = NBA.T(e.oppId).abbr || e.oppAbbr || '';
-  const res = NBA.isFinal(e) ? (hidden(e.id, e.date) ? `result hidden ${showBtn(e.id)}` : `<b class="${e.won ? 'w' : 'l'}">${e.won ? 'W' : 'L'} ${esc(e.my)}-${esc(e.their)}</b>`)
+  const res = NBA.isFinal(e) ? (hidden(e.id, e.date) || (strict && NBA.S.spoilers && !UI.st.revealed.has(String(e.id))) ? `result hidden ${showBtn(e.id)}` : `<b class="${e.won ? 'w' : 'l'}">${e.won ? 'W' : 'L'} ${esc(e.my)}-${esc(e.their)}</b>`)
     : e.state === 'post' ? esc(e.detail || 'Postponed') : `${esc(NBA.fmtTime(e.date))}${NBA.caTv(e) ? ' · ' + esc(NBA.caTv(e).short) : ''}`;
   return `${esc(when(e.date))} · ${e.home ? 'vs' : '@'} ${esc(opp)} · ${res}`;
 }
@@ -265,7 +276,8 @@ function teamCard(t) {
   const r = NBA.standingsMap().get(t.id) || {};
   const g = todayGame(t.id);
   const evs = NBA.teamEvents(t.id);
-  const sub = [r.w != null ? `${r.w}-${r.l}` : '', r.seed ? `${NBA.ord(r.seed)} in the ${r.conf}` : '', !NBA.S.spoilers && r.strk ? r.strk : ''].filter(Boolean).join(' · ');
+  const hid = g && g.state === 'post' && hidden(g.id, g.date);
+  const sub = [r.w != null && !hid ? `${r.w}-${r.l}` : '', r.seed && !hid ? `${NBA.ord(r.seed)} in the ${r.conf}` : '', !NBA.S.spoilers && r.strk ? r.strk : ''].filter(Boolean).join(' · ');
   let body = '';
   if (g) {
     const l = g.state !== 'pre' && !isPP(g) && !hidden(g.id, g.date) ? [g.away, g.home].map(x => { const p = x.leaders.find(y => y.cat === 'points'); return p ? `${esc(x.abbr)}: ${esc(p.full || p.short)} ${esc(p.value)}` : ''; }).filter(Boolean).join(' · ') : '';
@@ -335,14 +347,14 @@ function playerCard(p) {
 function matchupCard(a, b) {
   const g = (() => { const x = todayGame(a.id); return x && (x.away.id === b.id || x.home.id === b.id) ? x : null; })();
   const evs = NBA.teamEvents(a.id);
-  const games = evs ? evs.filter(e => e.oppId === b.id) : [];
+  const games = evs ? evs.filter(e => e.oppId === b.id && (e.type || 2) === 2) : [];
   const done = games.filter(NBA.isFinal), next = games.find(e => e.state === 'pre' && (!g || e.id !== g.id));
   const wins = done.filter(e => e.won).length;
   const series = !done.length ? `They haven't played yet this season.` : NBA.S.spoilers ? `They've played ${done.length} time${done.length > 1 ? 's' : ''}.`
     : wins * 2 === done.length ? `Season series tied ${wins}-${wins}.` : `${esc(wins * 2 > done.length ? a.name : b.name)} lead the season series ${Math.max(wins, done.length - wins)}-${Math.min(wins, done.length - wins)}.`;
   let body = '';
   if (g) body += sec(gameState(g, true), `<ol class="lines fd-lines">${UI.line(g)}</ol>`);
-  if (evs) body += `<p class="fd-note">${series}</p>` + (games.length ? `<ul class="fd-evs">${games.filter(e => !g || e.id !== g.id).map(e => `<li><button class="fd-ev" data-act="fd-open" data-k="g" data-id="${esc(e.id)}">${eventText(e).replace(/ · (vs|@) \w+ · /, ` · ${e.home ? 'at ' + esc(a.abbr) : 'at ' + esc(b.abbr)} · `)}</button></li>`).join('')}</ul>` : '');
+  if (evs) body += `<p class="fd-note">${series}</p>` + (games.length ? `<ul class="fd-evs">${games.filter(e => !g || e.id !== g.id).map(e => `<li><button class="fd-ev" data-act="fd-open" data-k="g" data-id="${esc(e.id)}">${eventText(e, true).replace(/ · (vs|@) \w+ · /, ` · ${e.home ? 'at ' + esc(a.abbr) : 'at ' + esc(b.abbr)} · `)}</button></li>`).join('')}</ul>` : '');
   else body += '<p class="fd-note">Loading the schedule…</p>';
   const target = g || next;
   return `<div class="fd-card">
@@ -355,7 +367,7 @@ function matchupCard(a, b) {
 /* ---------- rows ---------- */
 function teamSub(t) {
   const r = NBA.standingsMap().get(t.id), g = todayGame(t.id);
-  const rec = r ? `${r.w}-${r.l}` : '';
+  const rec = r && !(g && g.state === 'post' && hidden(g.id, g.date)) ? `${r.w}-${r.l}` : '';
   if (!g) return rec;
   const opp = oppOf(g, t.id), at = atOrVs(g, t.id);
   const st = g.state === 'in' ? `<span class="live">Live</span> ${hidden(g.id, g.date) ? `${at} ${esc(opp.abbr)}` : `${esc(g.away.abbr)} ${esc(g.away.score)}–${esc(g.home.score)} ${esc(g.home.abbr)} · ${esc(NBA.detail(g))}`}`
@@ -424,7 +436,7 @@ F.go = (i = F.sel) => {
   remember(it);
   NBA.ask.close();
   const body = document.body;
-  if (it.k === 't') { const g = todayGame(it.t.id); if (g) UI.openGame(g.id, body); else location.hash = '#teams/' + it.t.id; }
+  if (it.k === 't') { const g = todayGame(it.t.id); if (g && !(g.state !== 'pre' && hidden(g.id, g.date))) UI.openGame(g.id, body); else location.hash = '#teams/' + it.t.id; }
   else if (it.k === 'p') UI.openPlayer(it.p.id, body);
   else if (it.k === 'm') {
     const g = todayGame(it.a.id), today = g && (g.away.id === it.b.id || g.home.id === it.b.id) ? g : null;

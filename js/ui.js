@@ -41,6 +41,7 @@ UI.I = {
   star: '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.2 4.1 13.4 5 9 1.7 6l4.4-.5z" fill="currentColor"/></svg>',
   gear: '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/><circle cx="13" cy="6" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="7" cy="14" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
   // YouTube's play mark, white on the red button
+  share: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 12.500V3M6.500 6 10 2.700 13.500 6M5 9.500H4v7.500h12V9.500h-1" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   yt: '<svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true"><rect width="34" height="24" rx="7" fill="#fff"/><path d="M13.5 6.6v10.8l9.4-5.4z" fill="#FF0000"/></svg>',
   cal: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
 };
@@ -118,9 +119,14 @@ UI.absences = g => {
   // Cards repaint every 10 s during games, so each game's row is worked out once per report
   if (absMemo.inj !== inj || absMemo.pl !== pl) absMemo = { inj, pl, ppg: pl ? new Map(pl.map(p => [p.id, p.pts || 0])) : null, m: new Map() };
   const { ppg, m } = absMemo;
-  if (m.has(g.id)) return m.get(g.id);
+  // The report is about each team's next game. For a later one (tomorrow's, while tonight's is still to be played) only
+  // players out for the season are sure to miss it
+  const board = (NBA.data('day:') || {}).games || [];
+  const earlier = t => board.some(x => x.id !== g.id && x.state !== 'post' && (x.away.id === t.id || x.home.id === t.id) && new Date(x.date) < new Date(g.date));
+  const mk = g.id + (earlier(g.away) ? 'a' : '') + (earlier(g.home) ? 'h' : '');
+  if (m.has(mk)) return m.get(mk);
   const side = t => {
-    const tm = inj.find(x => x.teamId === t.id);
+    const found = inj.find(x => x.teamId === t.id), tm = found && earlier(t) ? { list: found.list.filter(i => i.fs === 'OFS') } : found;
     const rank = x => x.call === 'gtd' ? 1 : x.i.fs === 'OFS' ? 2 : 0;
     const list = (tm ? tm.list : []).map(i => { const word = UI.injWord(i, g); return { i, word, call: UI.injCall(i, word), pts: ppg ? ppg.get(i.id) || 0 : 0 }; })
       .filter(x => x.call && (ppg ? x.pts >= 8 : x.call === 'out' && x.i.fs !== 'OFS'))
@@ -131,7 +137,7 @@ UI.absences = g => {
   };
   const parts = [side(g.away), side(g.home)].filter(Boolean);
   const html = parts.length ? `<div class="last outs"><span class="lbl">Injuries</span><span title="${esc(parts.map(p => p.text).join(' · '))}">${parts.map(p => p.html).join(' · ')}</span></div>` : '';
-  m.set(g.id, html);
+  m.set(mk, html);
   return html;
 };
 
@@ -169,9 +175,12 @@ UI.gameCard = (g, big) => {
     const sum = NBA.data('summary:' + g.id);
     status = `<span>${esc(g.detail)}${sum && sum.ended ? `<span class="g-end"> · ended ${esc(NBA.fmtTime(sum.ended))}</span>` : ''}</span>`;
   }
+  // How exciting it was says nothing about who won, so a hidden final has it too: that's when it helps most
+  if (UI.exciteBadge) status += UI.exciteBadge(g);
   // Only finished games say when they started: on a live card the corner is better left to the Canadian TV label,
-  // and the scheduled time isn't the real tip anyway
-  const started = !pp && g.state === 'post' && !/TBD/i.test(g.detail) ? 'Started ' + NBA.fmtTime(g.date) : '';
+  // and the scheduled time isn't the real tip anyway. Once it says when it ended, that's enough: the line has no room for both
+  const over = !hide && (NBA.data('summary:' + g.id) || {}).ended;
+  const started = !pp && g.state === 'post' && !over && !/TBD/i.test(g.detail) ? 'Started ' + NBA.fmtTime(g.date) : '';
   // Top right: where the game streams in Canada (Prime Video, Sportsnet+, TSN, NBA TV Canada or League Pass), blank if
   // unknown. It never shrinks; the start time and note before it are cut short first on a narrow card
   const ca = NBA.caTv(g), lead = [started, g.note].filter(Boolean).join(' · ');
@@ -315,6 +324,7 @@ const TABS = [
   { id: 'facts', label: 'Fun Facts' },
   { id: 'games', label: 'Games' },
   { id: 'players', label: 'Players' },
+  { id: 'compare', label: 'Compare' },
   { id: 'videos', label: 'Videos' },
   { id: 'social', label: 'Social' },
 ];
@@ -328,7 +338,7 @@ UI.route = () => {
 const DIR = [
   ['Tonight', [['home', 'Home', "Your team, tonight's games and the headlines"], ['schedule', 'Schedule', 'Live scores, the week ahead and every game left']]],
   ['The league', [['standings', 'Standings', 'Conference, league and playoff odds'], ['stats', 'Stats', "League leaders and every player's numbers"], ['odds', 'Odds', 'Title, MVP and award favorites'], ['news', 'Injuries & News', "Who's out and the latest headlines"]]],
-  ['Teams and players', [['myteam', '', 'Record, roster, schedule and payroll'], ['teams', 'Teams', 'All 30 teams and the power rankings'], ['players', 'Players', 'Everyone on a roster, A to Z']]],
+  ['Teams and players', [['myteam', '', 'Record, roster, schedule and payroll'], ['teams', 'Teams', 'All 30 teams and the power rankings'], ['players', 'Players', 'Everyone on a roster, A to Z'], ['compare', 'Compare', 'Any two players, side by side']]],
   ['Watch and play', [['videos', 'Videos', 'Interviews, breakdowns and podcasts'], ['social', 'Social', 'Reddit and X, ranked by heat'], ['facts', 'Fun Facts', 'Charts, trends and oddities'], ['games', 'Games', "Stat games from this season's numbers"]]],
 ];
 UI.directory = tab => DIR.map(([h, items]) => `<div class="dir-g"><div class="dir-h">${h}</div><div class="dir-grid">${items.map(([id, label, sub]) =>
@@ -502,11 +512,18 @@ NBA.actions.alertx = () => { alertCur = null; NBA.alerts.length = 0; renderAlert
    as a short one. Sections are the page's own headed cards and titled blocks, read off the page after each paint */
 const JUMP_TABS = new Set(['home', 'stats', 'odds', 'news', 'myteam', 'teams', 'facts']);
 const jumpMq = matchMedia('(max-width:900px)');
-let jumpList = [], jumpKey = '';
+let jumpList = [], jumpKey = '', jumpTab = '', jumpAt = 0, jumpLater = 0;
 const headText = h => ([...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim() || h.textContent.trim()).replace(/\s+/g, ' ');
 function renderJump(tab) {
   const bar = $('#jump');
   if (!bar) return;
+  // Reading where every section sits makes the browser lay the page out, so during a run of repaints (a page loading, a
+  // live game) it's done at most once a second, with one more after the last
+  if (tab === jumpTab && Date.now() - jumpAt < 1000 && jumpList.length && jumpList.every(x => x.el.isConnected)) {
+    if (!jumpLater) jumpLater = setTimeout(() => { jumpLater = 0; if (UI.route().tab === jumpTab) renderJump(jumpTab); }, 1100);
+    return;
+  }
+  jumpTab = tab; jumpAt = Date.now();
   let list = [];
   if (jumpMq.matches && JUMP_TABS.has(tab) && !UI.drawer) {
     // A section without a heading of its own (your team's card, the chart of the day) names itself with data-jump
@@ -621,7 +638,17 @@ try { history.scrollRestoration = 'manual'; } catch (e) { /* older browsers rest
 // popstate comes just before the hashchange of a Back or Forward; the game window's own Back has no hashchange after it
 window.addEventListener('popstate', () => { viaHistory = true; setTimeout(() => { viaHistory = false; }, 60); });
 addEventListener('scroll', () => { scrollPos.set(routeKey(), scrollY); }, { passive: true });
+/* A shared link (#game/401910158 or #player/3975) opens that game or player over its tab */
+function deepLink() {
+  const m = /^#(game|player)\/(\d+)$/.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, '', m[1] === 'game' ? '#schedule' : '#players');
+  NBA.render();
+  (m[1] === 'game' ? UI.openGame : UI.openPlayer)(m[2], document.body);
+  return true;
+}
 window.addEventListener('hashchange', () => {
+  if (deepLink()) return;
   const y = viaHistory ? scrollPos.get(routeKey()) || 0 : 0;
   viaHistory = false;
   window.scrollTo(0, 0);
@@ -649,7 +676,7 @@ UI.closeAll = fromHistory => {
   if (UI.histPushed) { UI.histPushed = false; if (fromHistory !== true) history.back(); }
   if (had && UI.lastFocus instanceof Node && document.contains(UI.lastFocus)) UI.lastFocus.focus();
   // The page under a full-screen window waited (see NBA.render): it catches up as soon as the window closes
-  if (had) NBA.changed();
+  if (had) { NBA.changed(); syncWake(); }
 };
 /* The game view takes a history entry, so the browser's back button or a phone's back swipe closes it */
 window.addEventListener('popstate', () => { if (UI.drawer || UI.settingsOpen) UI.closeAll(true); else UI.histPushed = false; });
@@ -903,7 +930,7 @@ function renderDrawer() {
   const link = data ? data.link : g ? g.link : `https://www.espn.com/nba/game/_/gameId/${d.id}`;
   const title = away && home ? `${away.full || away.abbr} at ${home.full || home.abbr}` : 'Game';
   let html = `<div class="dr-bar dpad"><button class="ib" data-act="close" aria-label="Close game">${UI.I.close}</button>
-    <span class="dr-title" id="dr-title">${esc(title)}</span><a class="ext" href="${esc(link)}" target="_blank" rel="noopener">Open on ESPN ↗</a></div>`;
+    <span class="dr-title" id="dr-title">${esc(title)}</span><button class="ib" data-act="share" data-k="game" data-id="${esc(d.id)}" aria-label="Share this game">${UI.I.share}</button><a class="ext" href="${esc(link)}" target="_blank" rel="noopener"><span class="ext-l">Open on </span>ESPN ↗</a></div>`;
   if (away && home) {
     const side = (t, isHome) => `<div class="dr-team${isHome ? ' home' : ''}">${UI.logo(Object.assign({}, t, NBA.T(t.id).logo ? { logo: NBA.T(t.id).logo, logoDark: NBA.T(t.id).logoDark } : {}), 56)}
       <div><div class="ab">${esc(t.abbr)}</div><div class="rec">${esc(t.record || '')}</div></div>
@@ -949,7 +976,7 @@ function renderDrawer() {
   }
   // Matchup is there before tip-off, and stays for a game that tips off while it's open on that tab. A postponed game
   // only has its matchup (ESPN keeps the injuries and each side's last 5)
-  const tabs = pp ? [['preview', 'Matchup']] : [...(state === 'pre' || d.tab === 'preview' ? [['preview', 'Matchup']] : []), ['box', 'Box score'], ['team', 'Team stats'], ['plays', 'Plays'], ['wp', 'Win chance']];
+  const tabs = pp ? [['preview', 'Matchup']] : [...(state === 'pre' || d.tab === 'preview' ? [['preview', 'Matchup']] : []), ['box', 'Box score'], ['shots', 'Shots'], ['team', 'Team stats'], ['plays', 'Plays'], ['wp', 'Win chance']];
   const tabBar = `<div class="dtabs dpad" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="dtab" data-v="${k}" aria-selected="${d.tab === k}">${l}</button>`).join('')}</div>`;
   // The win chance chart is drawn at the pane's real width, so its labels keep their size on a phone. The width
   // ends up in the HTML, so a rotation redraws it on the next render
@@ -960,6 +987,7 @@ function renderDrawer() {
   if (!data) pane = err ? `<p class="empty">Couldn't load this game from ESPN. It will retry on the next refresh.</p>` : d.tab === 'box' || !d.tab ? UI.skel.box() : UI.skel.secs(d.tab === 'preview' ? 4 : 3);
   else if (d.tab === 'preview') pane = paneMatchup(data, g);
   else if (d.tab === 'box') pane = paneBox(d, data);
+  else if (d.tab === 'shots' && UI.paneShots) pane = UI.paneShots(d, data);
   else if (d.tab === 'team') pane = paneTeam(data);
   else if (d.tab === 'plays') pane = panePlays(d, data);
   else pane = paneWp(data);
@@ -985,6 +1013,7 @@ function renderDrawer() {
     if (data && d.tab === 'wp') bindWp(data);
   }
   UI.paint(pVids, vids);
+  syncWake();
   // Setting scrollTop stops an iPhone flick mid-glide, so only put it back if the repaint moved it
   if (el.scrollTop !== top) el.scrollTop = top;
 }
@@ -1003,6 +1032,53 @@ function paintPart(n, html, key) {
    other team's next common foul, a dot on the side with the ball, and the run going on now once it's 6-0 or more.
    What can't be worked out is left out (NBA.liveSit in js/core.js). Screen readers get each side as one sentence */
 const abbrOf = (data, id) => (id === data.away.id ? data.away : data.home).abbr || '';
+/* Keep the screen on while a live game is open: a phone goes dark after 30 seconds without a touch, which is no way to
+   follow a 4th quarter. Off until it's picked, then remembered. The lock is dropped by the phone whenever the app is
+   hidden, so it's taken again on the way back */
+const WAKE_KEY = 'nba.wake.v1';
+let wakeOn = false, wakeLock = null, wakeBusy = false;
+try { wakeOn = localStorage.getItem(WAKE_KEY) === '1'; } catch (e) { /* storage blocked: off */ }
+async function syncWake() {
+  if (!('wakeLock' in navigator)) return;
+  const d = UI.drawer, data = d && d.kind !== 'player' && NBA.data('summary:' + d.id), want = wakeOn && !!data && data.state === 'in' && !document.hidden;
+  if (want === !!wakeLock || wakeBusy) return;
+  wakeBusy = true;
+  try {
+    if (want) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    else { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch (e) { wakeLock = null; /* low battery mode can refuse it */ }
+  wakeBusy = false;
+}
+document.addEventListener('visibilitychange', syncWake);
+const wakeChip = () => 'wakeLock' in navigator ? `<div class="dpad dr-wake"><button class="chip" data-act="wake" aria-pressed="${wakeOn}">${wakeOn ? 'Screen stays on' : 'Keep screen on'}</button></div>` : '';
+NBA.actions.wake = () => {
+  wakeOn = !wakeOn;
+  try { localStorage.setItem(WAKE_KEY, wakeOn ? '1' : ''); } catch (e) { /* storage blocked: for this visit */ }
+  renderDrawer(); syncWake();
+};
+/* Share a game or a player with a link that opens it here: the phone's own share sheet, or copied on a computer */
+NBA.actions.share = async a => {
+  const { k, id } = a.dataset, url = location.origin + location.pathname + '#' + k + '/' + id;
+  let text = 'Full Court';
+  if (k === 'game') {
+    const s = NBA.data('summary:' + id) || findGame(id);
+    // No spoilers: a score that's still hidden here isn't put in the message either
+    if (s && s.away && s.home) text = NBA.S.spoilers && s.state !== 'pre' && !st.revealed.has(id) ? `${s.away.full} at ${s.home.full}` : s.state === 'pre' ? `${s.away.full} at ${s.home.full}, ${NBA.fmtDate(s.date)} ${NBA.fmtTime(s.date)}` : `${s.away.abbr} ${s.away.score}, ${s.home.abbr} ${s.home.score} (${NBA.detail(s)})`;
+  } else { const p = NBA.playerById(id); if (p) text = `${p.name}: ${NBA.fix(p.pts)} points, ${NBA.fix(p.reb)} rebounds, ${NBA.fix(p.ast)} assists a game`; }
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Full Court', text, url }); return; }
+    await navigator.clipboard.writeText(text + ' ' + url);
+    UI.toast('Link copied');
+  } catch (e) { if (e && e.name !== 'AbortError') UI.toast("Couldn't share the link"); }
+};
+let toastT = 0;
+UI.toast = msg => {
+  let el = $('#toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200);
+};
+UI.redraw = () => renderDrawer();
 function liveStrip(data) {
   const ls = NBA.liveSit(data);
   if (!ls) return '';
@@ -1014,7 +1090,7 @@ function liveStrip(data) {
       opp.pen ? 'in the bonus' : '', me.poss ? 'has the ball' : ''].filter(Boolean).join(', ');
     return `<div class="dl-side${isHome ? ' home' : ''}"><span class="sr">${esc(t.abbr)}: ${say}.</span><span class="dl-bits" aria-hidden="true">${me.poss ? '<i class="dl-ball"></i>' : ''}<span><b>${me.to}</b> TO</span>${me.fouls != null ? `<span><b>${me.fouls}</b> ${me.fouls === 1 ? 'foul' : 'fouls'}</span>` : ''}${opp.pen ? '<span class="dl-bonus">Bonus</span>' : ''}</span></div>`;
   };
-  return `<div class="dr-live dpad">${side(data.away, ls.away, ls.home, false)}<div class="dl-run">${run ? `${esc(abbrOf(data, run.teamId))} ${run.n}-0 run` : ''}</div>${side(data.home, ls.home, ls.away, true)}</div>`;
+  return `${wakeChip()}<div class="dr-live dpad">${side(data.away, ls.away, ls.home, false)}<div class="dl-run">${run ? `${esc(abbrOf(data, run.teamId))} ${run.n}-0 run` : ''}</div>${side(data.home, ls.home, ls.away, true)}</div>`;
 }
 /* Before tip-off: ESPN's predictor, each side's last 5, the season series, team leaders, injuries, the line and
    the preview story, all from the game's summary. A part ESPN hasn't posted is left out */
@@ -1042,6 +1118,7 @@ function paneMatchup(data, g) {
     // Rest: the days since each side's latest game (the list runs oldest first), by Eastern date like the schedule
     const rest = x => {
       const last = x.games.reduce((m, e) => { const dd = e.date ? NBA.etDay(e.date) : ''; return dd > m ? dd : m; }, '');
+      if (NBA.restTag({ id: data.id, date: data.date, away: data.away, home: data.home }, NBA.T(x.teamId))) return '<p class="mx-rest b2b">2nd night of a back-to-back</p>';
       const days = last && data.date ? Math.round((NBA.dateOfIso(NBA.etDay(data.date)) - NBA.dateOfIso(last)) / 864e5) : 0;
       if (days < 1) return '';
       const txt = days === 1 ? '2nd night of a back-to-back' : days >= 4 ? '3+ days of rest' : `${days - 1} day${days > 2 ? 's' : ''} of rest`;
@@ -1243,7 +1320,7 @@ function panePlays(d, data) {
       <span class="tc">${esc(p.teamId ? NBA.T(p.teamId).abbr : '')}</span><span class="tx">${esc(p.text)}</span><span class="ps">${esc(p.away)}–${esc(p.home)}</span></li>`).join('')}</ol>
     ${!d.showAll && total > 60 ? `<button class="btn" data-act="allplays">Show all ${total} plays</button>` : ''}`;
 }
-const WP = { W: 640, H: 230, l: 44, r: 64, t: 14, b: 26 };
+const WP = { W: 640, H: 230, l: 44, r: 92, t: 14, b: 26 };
 /* The chart runs on the game clock: 12-minute quarters across the width, and 5 minutes more for each overtime played.
    A live game's line stops partway, with what's left of the game still empty. Each point takes its play's time; one
    without a usable play or clock keeps the time before it, and time never runs backwards */
@@ -1299,12 +1376,13 @@ function paneWp(data) {
       <text class="ax" x="4" y="${y(.75) + 4}">75%</text><text class="ax" x="4" y="${y(.5) + 4}">50%</text><text class="ax" x="4" y="${y(.25) + 4}">75%</text>
       <text class="axb" x="4" y="${WP.H - WP.b - 2}">${esc(data.away.abbr)}</text>
       <path class="ln" d="${line}"/>
+      ${NBA.turns ? NBA.turns(data).map((q, k) => `<g class="tpm"><circle cx="${x(ts[q.i]).toFixed(1)}" cy="${y(q.v).toFixed(1)}" r="7"/><text x="${x(ts[q.i]).toFixed(1)}" y="${(y(q.v) + 3.5).toFixed(1)}">${k + 1}</text></g>`).join('') : ''}
       <circle class="end" cx="${x(ts[n - 1]).toFixed(1)}" cy="${y(lastV).toFixed(1)}" r="5"/>
       <text class="axb" x="${(x(ts[n - 1]) + 9).toFixed(1)}" y="${(y(lastV) + 4).toFixed(1)}">${esc(endTeam)} ${endPct}%</text>
       <line class="hx" id="wphx" y1="${WP.t}" y2="${WP.H - WP.b}" visibility="hidden"/>
       <circle class="end" id="wpdot" r="5" visibility="hidden"/>
     </svg><div class="wptip" id="wptip" hidden></div></div>
-    <p class="note">${esc(desc)}. Shaded above the dashed line favors ${esc(data.home.abbr)}, below favors ${esc(data.away.abbr)}. Hover or drag across the chart to see each play.</p>`;
+    <p class="note">${esc(desc)}. Shaded above the dashed line favors ${esc(data.home.abbr)}, below favors ${esc(data.away.abbr)}. Hover or drag across the chart to see each play.</p>${UI.turnsHtml ? UI.turnsHtml(data) : ''}`;
 }
 /* Live polls replace the chart. On an iPhone a drag stays with the SVG it started on, so a finger that's down holds the
    pane (UI.wpHold, checked in renderDrawer) until it lifts or the page takes over the gesture for a scroll. A mouse
@@ -1654,7 +1732,7 @@ NBA.boot = () => {
   NBA.need('standings').catch(() => {});
   // The favorite team's schedule also supplies its colors on days it isn't on today's scoreboard
   NBA.need('tsched:' + NBA.S.myTeam).catch(() => {});
-  NBA.render();
+  if (!deepLink()) NBA.render();
   setInterval(renderUpdated, 1000);
   NBA.poll();
 };

@@ -266,7 +266,7 @@ NBA.playerCard = id => {
     ${headshot ? `<img class="pc-shot" src="${esc(NBA.img(headshot, 528))}" alt="">` : ''}
     <div class="pc-id"><div class="pc-team">${t.abbr ? UI.logo(t, 22) : ''}${esc([t.full, r && r.jersey ? '#' + r.jersey : '', pos].filter(Boolean).join(' · '))}</div>
       <h2>${esc(name)}</h2>
-      <div class="pc-tags">${status}${r && r.exp === 0 ? '<span class="pill neutral">Rookie</span>' : ''}${UI.followBtn({ id, name, teamId, headshot }, 'pc-follow')}</div></div>
+      <div class="pc-tags">${status}${r && r.exp === 0 ? '<span class="pill neutral">Rookie</span>' : ''}${UI.followBtn({ id, name, teamId, headshot }, 'pc-follow')}${s ? `<button class="chip pc-follow" data-act="compare" data-id="${esc(id)}">Compare</button>` : ''}</div></div>
     ${r && r.salary ? `<div class="pc-pay"><b>${NBA.money(r.salary)}</b><span>a year</span></div>` : ''}
   </section>`;
 

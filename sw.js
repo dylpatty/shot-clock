@@ -7,6 +7,8 @@
      the scores on screen are. */
 const PAGE = 'fc-page-v1', ASSETS = 'fc-assets-v1';
 const home = () => new URL('./', self.registration.scope).href;
+// While the site is being worked on, its files change without a new build number: always read them fresh
+const LOCAL = location.hostname === 'localhost';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -19,9 +21,15 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // The two typefaces: the files never change, and the list of them (the stylesheet) is refreshed behind the kept copy
+  if (url.hostname === 'fonts.gstatic.com') { e.respondWith(keep(req, false)); return; }
+  if (url.hostname === 'fonts.googleapis.com') { e.respondWith(keep(req, true)); return; }
   if (url.origin !== location.origin) return;
-  if (req.mode === 'navigate') e.respondWith(page(req));
-  else if (url.search.includes('v=') && /\.(js|css|png|webmanifest)$/.test(url.pathname)) e.respondWith(asset(req, url));
+  // Every career in NBA history (700 KB) changes a few times a year: the kept copy opens at once, a fresh one replaces it
+  if (url.pathname.endsWith('/data/alltime.json')) { e.respondWith(keep(req, true)); return; }
+  // Only the app's own page is kept as the page to open offline, not a data file someone opened by its address
+  if (req.mode === 'navigate') { if (url.pathname === new URL(home()).pathname || url.pathname === new URL(home()).pathname + 'index.html') e.respondWith(page(req)); }
+  else if (!LOCAL && url.search.includes('v=') && /\.(js|css|png|webmanifest)$/.test(url.pathname)) e.respondWith(asset(req, url));
 });
 
 async function page(req) {
@@ -36,6 +44,13 @@ async function page(req) {
   return Promise.race([net.catch(() => kept), new Promise(ok => setTimeout(() => ok(kept), 4000))]);
 }
 
+async function keep(req, refresh) {
+  const cache = await caches.open(ASSETS), hit = await cache.match(req.url);
+  const net = () => fetch(req).then(r => { if (r.ok || r.type === 'opaque') cache.put(req.url, r.clone()); return r; });
+  if (!hit) return net();
+  if (refresh) net().catch(() => {});
+  return hit;
+}
 async function asset(req, url) {
   const cache = await caches.open(ASSETS);
   const hit = await cache.match(req);

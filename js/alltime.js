@@ -27,11 +27,11 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
    when he's in this season's stats, for his player card), on (active) }. Regular season: career through last season
    plus this season, from ESPN's live totals when the stats feed has him (the snapshot in the file otherwise). ESPN has
    no offensive and defensive rebounds, so those two are this season as of the file's date */
-let built = null, builtKey = '';
-function rowsOf(d) {
+const built = {};
+function rowsOf(d, type = S.type) {
   const pl = NBA.players(), live = pl && pl.type === 2 && NBA.seasonType === 2 ? pl : null;
-  const key = [NBA.status('alltime').t, live ? NBA.status('players').t : 0, S.type].join('|');
-  if (built && builtKey === key) return built;
+  const key = [NBA.status('alltime').t, live ? NBA.status('players').t : 0, type].join('|');
+  if (built[type] && built[type].key === key) return built[type];
   const ix = Object.fromEntries(d.cols.map((c, i) => [c, i]));
   const active = new Set(d.active);
   const byName = new Map((pl || []).map(p => [norm(p.name), p]));
@@ -46,14 +46,13 @@ function rowsOf(d) {
     return d.cols.map((k, i) => Number.isFinite(m[k]) ? Math.round(m[k]) : snap[i]);
   };
   const add = (a, b) => a.map((x, i) => x == null && b[i] == null ? null : (x || 0) + (b[i] || 0));
-  built = (S.type === 'po' ? d.po : d.base).map(r => {
-    const id = r[0], name = r[1], c = S.type === 'rs' ? csBy.get(id) : null, on = active.has(id);
+  const rows = built[type] = (type === 'po' ? d.po : d.base).map(r => {
+    const id = r[0], name = r[1], c = type === 'rs' ? csBy.get(id) : null, on = active.has(id);
     const e = on ? espnOf(name, c && c[1]) : null;
     return { id, name, on, espn: e ? e.id : '', v: c ? add(r.slice(2), live ? fromEspn(e, c) : c.slice(2)) : r.slice(2) };
   });
-  built.ix = ix;
-  builtKey = key;
-  return built;
+  rows.ix = ix; rows.key = key;
+  return rows;
 }
 const get = (r, ix, k) => r.v[ix[k]];
 // A row's value for a column, in the mode shown (per game divides the totals by games, but not games themselves)
@@ -80,7 +79,7 @@ const fmt = (k, v) => v == null ? '–' : PCT.has(k) ? v.toFixed(1) : S.mode ===
 let sorted = null, sortedKey = '';
 function leaders(d) {
   const rows = rowsOf(d), ix = rows.ix, k = S.stat, q = norm(S.q);
-  const key = [builtKey, S.mode, k, S.active, q].join('|');
+  const key = [rows.key, S.mode, k, S.active, q].join('|');
   if (sorted && sortedKey === key) return sorted;
   sorted = rows.filter(r => (!S.active || r.on) && (!q || norm(r.name).includes(q)) && qualifies(r, ix, k))
     .map(r => ({ r, x: val(r, ix, k) })).filter(o => o.x != null).sort((a, b) => b.x - a.x).map(o => o.r);
@@ -89,10 +88,51 @@ function leaders(d) {
   return sorted;
 }
 
+/* History watch: active players about to pass someone on an all-time list (its top 100) or reach a round career number
+   within 12 games at this season's pace. The soonest and the highest places first; players ruled out are left out */
+const CHASE = [['pts', 'points', 'pts'], ['reb', 'rebounds', 'reb'], ['ast', 'assists', 'ast'], ['stl', 'steals', 'stl'], ['blk', 'blocks', 'blk'], ['fg3m', 'threes', 'tpm'], ['gp', 'games', '']];
+const MARKS = { pts: [10000, 15000, 20000, 25000, 30000, 35000, 40000, 45000], reb: [5000, 7500, 10000, 12500, 15000], ast: [5000, 7500, 10000, 12500], stl: [1000, 1500, 2000, 2500], blk: [1000, 1500, 2000], fg3m: [1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000], gp: [1000, 1250, 1500, 1750] };
+// What a player adds a game this season: nothing when he's retired, ruled out or hasn't played
+const pace = (r, avg) => {
+  const p = r.on && r.espn && NBA.playerById(r.espn), inj = p && NBA.injuryNow(NBA.injuryOf(r.espn));
+  return p && p.gp && !(inj && inj.out) ? (avg ? p[avg] || 0 : 1) : 0;
+};
+let chaseMemo = null, chaseKey = '';
+NBA.chases = n => {
+  const d = NBA.data('alltime');
+  if (!d || !NBA.players()) return [];
+  const rows = rowsOf(d, 'rs'), ix = rows.ix, key = rows.key + '|' + NBA.status('injuries').t;
+  if (chaseKey !== key) {
+    const all = [];
+    CHASE.forEach(([k, word, avg]) => {
+      const c = ix[k], top = rows.filter(r => r.v[c] != null).sort((a, b) => b.v[c] - a.v[c]), rankOf = new Map(top.map((r, i) => [r, i]));
+      rows.forEach(r => {
+        if (!r.on || !r.espn || r.v[c] == null) return;
+        const p = NBA.playerById(r.espn), rate = pace(r, avg);
+        if (!(rate > 0)) return;
+        const i = rankOf.get(r), up = i > 0 && i <= 100 ? top[i - 1] : null, mark = MARKS[k].find(m => m > r.v[c]);
+        // Someone still playing keeps adding to his own total, so only the difference in their paces closes that gap
+        const gain = up ? rate - pace(up, avg) : 0;
+        if (up && gain > 0) { const need = up.v[c] - r.v[c] + 1, g = Math.ceil(need / gain); if (g <= 12) all.push({ p, k, word, need, g, rank: i, over: up.name, s: g + i * .2 }); }
+        if (mark) { const need = mark - r.v[c], g = Math.ceil(need / rate); if (g <= 12) all.push({ p, k, word, need, g, mark, s: g - (k === 'pts' ? 4 : 1) }); }
+      });
+    });
+    chaseMemo = all.sort((a, b) => a.s - b.s);
+    chaseKey = key;
+  }
+  // One line per player, so a star near three marks doesn't fill the list
+  const seen = new Set();
+  return chaseMemo.filter(x => !seen.has(x.p.id) && seen.add(x.p.id)).slice(0, n);
+};
+NBA.chaseList = list => `<ol class="hw">${list.map(x => {
+  const w = x.need === 1 ? x.word.replace(/s$/, '') : x.word;
+  return `<li data-act="player" data-id="${esc(x.p.id)}">${UI.hs(x.p.headshot)}<span class="hw-t"><b>${esc(x.p.name)}</b><small><strong>${x.need.toLocaleString('en-US')}</strong> ${w} from ${x.mark ? `<strong>${x.mark.toLocaleString('en-US')}</strong> for a career` : `passing ${esc(x.over)} for <strong>${NBA.ord(x.rank)}</strong> all time`}</small></span><span class="hw-g"><b>${x.g}</b><small>game${x.g === 1 ? '' : 's'}</small></span></li>`;
+}).join('')}</ol>`;
+
 // The Stats tab's all-time view; viewSeg is the This season | All-time switch from views.js
 NBA.allTimeView = viewSeg => {
   const d = NBA.use('alltime');
-  NBA.use('players');
+  NBA.use('players'); NBA.use('injuries');
   const ctl = (act, cur, opts, label) => `<div class="seg sm" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
   const head = `<div class="sec-h"><h2>Stats</h2><span class="sub">All-time leaders · ${S.type === 'po' ? 'playoffs' : 'regular season'} · ${S.mode === 'pg' ? 'per game' : 'career totals'}</span></div>
     <div class="stats-view">${viewSeg}</div>`;
@@ -116,7 +156,9 @@ NBA.allTimeView = viewSeg => {
     : `<tr><td colspan="${COLS.length + 3}" class="empty">No players match.</td></tr>`;
   const m = MIN[S.type], n = v => v.toLocaleString('en-US');
   const asOf = NBA.fmtDay(String(d.updated).slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' });
-  return `<section class="sec">${head}
+  const hw = NBA.chases(8);
+  const watch = hw.length ? `<div class="card hw-card"><div class="card-h"><h3>History watch</h3><div class="end"><span class="eyebrow">Games away, at this season's pace</span></div></div>${NBA.chaseList(hw)}</div>` : '';
+  return `<section class="sec">${head}${watch}
     <div class="card at-card">${tools}${pager}
       <div class="tblwrap" data-sx="at-tbl"><table class="tbl at-tbl"><thead><tr><th scope="col" class="rk">#</th><th scope="col" class="pl sticky">Player</th><th scope="col" class="at-key">${esc(keyLabel)}</th>${th}</tr></thead><tbody>${body}</tbody></table></div>
       ${pages > 1 ? pager : ''}</div>

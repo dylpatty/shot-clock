@@ -346,7 +346,7 @@ const recentDays = () => Promise.allSettled(Array.from({ length: 7 }, (_, i) => 
 const signed = v => (v > 0 ? '+' : '') + NBA.fix(v);
 async function matchupAnswer(a, b) {
   const sch = await NBA.need('tsched:' + a.id);
-  const games = (NBA.teamEvents(a.id) || sch.events).filter(e => e.oppId === b.id);
+  const games = (NBA.teamEvents(a.id) || sch.events).filter(e => e.oppId === b.id && (e.type || 2) === 2);
   if (!games.length) return `<p>The ${esc(a.name)} and ${esc(b.name)} don't play each other in the regular season schedule.</p>`;
   const done = games.filter(NBA.isFinal), wins = done.filter(e => e.won).length, next = games.find(e => e.state !== 'post');
   let lead;

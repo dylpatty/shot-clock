@@ -379,6 +379,14 @@ NBA.changed = () => {
 };
 
 /* ---------- parsing ---------- */
+/* ESPN adds late entries (mostly substitutions) to the end of its win-chance feed instead of where they happened, in nearly
+   every game: the chart would zigzag after the final buzzer, and a live game could show an old chance as the current one.
+   So the feed is put back in the order of the plays; an entry with no play stays after the one it followed */
+function wpInOrder(j) {
+  const w = j.winprobability || [], at = new Map((j.plays || []).map((p, i) => [String(p.id), i]));
+  let k = -1;
+  return w.map((x, i) => { const n = at.get(String(x.playId)); if (n != null) k = n; return { x, i, k }; }).sort((a, b) => a.k - b.k || a.i - b.i).map(o => o.x);
+}
 const headshotOf = h => typeof h === 'string' ? h : (h && h.href) || '';
 // ESPN sometimes leaves a live score blank (score: []); the quarter scores still add up to it
 const lineSum = ls => { const v = (ls || []).map(l => parseFloat(l.value ?? l.displayValue)); return v.length && v.every(Number.isFinite) ? String(v.reduce((a, b) => a + b, 0)) : ''; };
@@ -555,6 +563,11 @@ function parseSummary(j, id) {
     id: String(p.id), text: p.text || '', clock: p.clock ? p.clock.displayValue : '', period: p.period ? p.period.number : 0,
     away: p.awayScore, home: p.homeScore, scoring: !!p.scoringPlay, teamId: p.team ? String(p.team.id) : '', wall: p.wallclock || '',
     type: (p.type && p.type.text) || '',
+    // Shots: who took it, for how many points, and where from, in feet (ESPN sends a huge negative number when it has no
+    // spot, as for free throws). The shot chart is in js/shots.js
+    shot: !!p.shootingPlay, pts: p.pointsAttempted || 0, who: String((((p.participants || [])[0] || {}).athlete || {}).id || ''),
+    x: p.shootingPlay && p.coordinate && Math.abs(p.coordinate.x) < 100 && Math.abs(p.coordinate.y) < 100 ? p.coordinate.x : null,
+    y: p.shootingPlay && p.coordinate && Math.abs(p.coordinate.y) < 100 ? p.coordinate.y : null,
   }));
   // A score still blank after the quarter scores is read from the latest play
   const lp = plays[plays.length - 1];
@@ -575,7 +588,7 @@ function parseSummary(j, id) {
     ended: st.type.state === 'post' ? lastWall || '' : '',
     // The period and its clock in seconds, while live (a final's status has neither)
     period: st.period || 0, clockS: st.displayClock != null && st.displayClock !== '' ? NBA.clockSecs(st.displayClock) : null,
-    box, tstats, plays, wp: j.winprobability || [], injuries,
+    box, tstats, plays, wp: wpInOrder(j), injuries,
     link: link ? link.href : `https://www.espn.com/nba/game/_/gameId/${id}`,
     recap: art && art.type === 'Recap' ? { headline: art.headline || '', description: art.description || '' } : null,
     preview: parsePreview(j, id),

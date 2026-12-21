@@ -226,7 +226,10 @@ NBA.teamEvents = id => {
   if (!sch) return null;
   id = String(id);
   const by = new Map(((NBA.data('day:') || {}).games || []).map(g => [g.id, g]));
-  return sch.events.map(e => {
+  // A schedule kept from an earlier visit can still have last night's game as upcoming or live: until the fresh copy
+  // lands (seconds later) it's left out rather than shown as the next game
+  const old = Date.now() - 5 * 3600000;
+  return sch.events.filter(e => e.state === 'post' || by.has(e.id) || new Date(e.date) > old).map(e => {
     const g = by.get(e.id);
     if (!g) return e;
     const me = g.home.id === id ? g.home : g.away, op = me === g.home ? g.away : g.home;
@@ -530,7 +533,7 @@ NBA.actions.perf = a => { st.perfCat = a.dataset.v; NBA.changed(); };
 V.standings = () => {
   const confs = NBA.use('standings');
   const head = `<div class="sec-h"><h2>Standings</h2><span class="sub">${esc(NBA.SEASON_LABEL)} regular season</span>
-    <div class="end">${seg('standmode', st.standMode, [['conf', 'Conference'], ['league', 'League'], ['odds', 'Playoff odds']], 'View')}</div></div>`;
+    <div class="end">${seg('standmode', st.standMode, [['conf', 'Conference'], ['league', 'League'], ['odds', 'Playoff odds'], ['bracket', 'Bracket']], 'View')}</div></div>`;
   if (!confs) return `<section class="sec">${head}${stateOf('standings', 'standings')}</section>`;
   const fav = new Set(NBA.S.favorites);
   // ESPN BPI projections, as extra columns once they load
@@ -553,6 +556,7 @@ V.standings = () => {
   const bpiNote = hasBpi ? '<span>Proj, Playoffs and Title are ESPN BPI projections</span>' : '';
   let body;
   if (st.standMode === 'odds') body = playoffOdds(confs, bpi, fav);
+  else if (st.standMode === 'bracket' && UI.bracket) body = UI.bracket(confs, bpi);
   else if (st.standMode === 'league') {
     const all = confs.flatMap(c => c.rows).sort((a, b) => b.pctV - a.pctV || b.diff - a.diff);
     // ESPN's gamesBehind is per conference, so measure league GB from the league leader. The leader is the best
@@ -1077,7 +1081,7 @@ V.teams = arg => {
   return `<section class="sec"><div class="sec-h"><h2>Teams</h2><span class="sub">Pick a team for its record, leaders, schedule, roster and injuries</span></div>
     <div class="team-pick">${confs.map(c => `<div class="card"><div class="card-h"><h3>${esc(c.name)}</h3></div><div class="tp-grid">${c.rows.slice().sort((a, b) => a.full.localeCompare(b.full)).map(r => {
       const t = NBA.T(r.id);
-      return `<a class="tp" href="#teams/${r.id}">${UI.logo(t.logo ? t : r, 36)}<span><b>${esc(r.full)}</b><small>${r.w}-${r.l} · ${NBA.ord(r.seed || 0)} ${esc(c.abbr)}</small></span></a>`;
+      return `<a class="tp" href="#teams/${r.id}">${UI.logo(t.logo ? t : r, 36)}<span><b>${r.name && r.full.endsWith(r.name) ? `<span class="tp-c">${esc(r.full.slice(0, -r.name.length))}</span>${esc(r.name)}` : esc(r.full)}</b><small>${r.w}-${r.l} · ${NBA.ord(r.seed || 0)} ${esc(c.abbr)}</small></span></a>`;
     }).join('')}</div></div>`).join('')}</div></section>${teamsOverview()}`;
 };
 

@@ -859,8 +859,8 @@ V.home = () => {
   // The view itself is a fixed frame, so a poll only rebuilds the parts whose text changed: a score or clock tick
   // repaints the hero and games strip, and leaves the fact deck and chart of the day alone
   // The players you follow (players.js) sit under today's games, in their own part: their lines tick with the scores
-  homeParts = { hero, games: gamesSec, follow: NBA.followSection ? NBA.followSection() : '', rest: `<div class="home-grid">${standCard}${factCard}${teamCard}${hlCard}${topCard}${newsCard}${NBA.homeVideos ? NBA.homeVideos() : ''}${chartDay}${leadCard}${playCard}</div>` };
-  return '<div id="hm-hero"></div><section class="sec" id="hm-games"></section><section class="sec" id="hm-follow" hidden></section><section class="sec" id="hm-rest"></section><section class="sec" id="hm-dir"></section>';
+  homeParts = { hero, games: gamesSec, tonight: (NBA.watchGuide ? NBA.watchGuide() : '') + (NBA.lastNight ? NBA.lastNight() : ''), follow: NBA.followSection ? NBA.followSection() : '', rest: `<div class="home-grid">${standCard}${factCard}${teamCard}${hlCard}${topCard}${newsCard}${NBA.homeVideos ? NBA.homeVideos() : ''}${chartDay}${leadCard}${NBA.historyCard ? NBA.historyCard() : ''}${playCard}</div>` };
+  return '<div id="hm-hero"></div><section class="sec" id="hm-games"></section><section class="sec" id="hm-tonight" hidden></section><section class="sec" id="hm-follow" hidden></section><section class="sec" id="hm-rest"></section><section class="sec" id="hm-dir"></section>';
 };
 // The Top 25 shows its first 10 on a phone until asked for the rest
 NBA.actions.topall = () => { UI.st.topAll = !UI.st.topAll; NBA.changed(); };
@@ -869,6 +869,9 @@ NBA.after.home = view => {
   UI.paint(view.querySelector('#hm-games'), homeParts.games, true);
   const fw = view.querySelector('#hm-follow');
   if (fw) { UI.paint(fw, homeParts.follow); fw.hidden = !homeParts.follow; }
+  // What to watch tonight and how last night went (js/tonight.js)
+  const tn = view.querySelector('#hm-tonight');
+  if (tn) { UI.paint(tn, homeParts.tonight, true); tn.hidden = !homeParts.tonight; }
   UI.paint(view.querySelector('#hm-rest'), homeParts.rest);
   // Where everything is, at the foot of the page
   UI.paint(view.querySelector('#hm-dir'), `<div class="sec-h"><h2>Explore</h2><span class="sub">Everything in Full Court</span></div>${UI.directory('home')}`);
