@@ -161,11 +161,22 @@ function dedupe(list) {
   return [...by.values()];
 }
 
+/* What's shown: the order and range picked, except when today's feed is empty (the sources stopped sending posts, see
+   the banner): a "today" view then shows the biggest posts of the week, or of the season once the week is empty too */
+function eff() {
+  const day = NBA.data('social');
+  const empty = !!day && !(day.items || []).some(it => SRC[it.src] && feedNow() - it.time < DAY);
+  if (!empty || (S.sort === 'top' && S.range !== 'day')) return { sort: S.sort, range: S.range, fb: false };
+  const arch = NBA.use('socarch');
+  const week = !arch || (arch.week || []).some(it => SRC[it.src] && feedNow() - it.time < 7 * DAY);
+  return { sort: 'top', range: week ? 'week' : 'season', fb: true };
+}
 function pool() {
-  const day = NBA.use('social'), arch = S.sort === 'top' && S.range !== 'day' ? NBA.use('socarch') : null;
-  const since = S.sort === 'top' ? { day: DAY, week: 7 * DAY, season: 400 * DAY }[S.range] : DAY;
+  const E = eff();
+  const day = NBA.use('social'), arch = E.sort === 'top' && E.range !== 'day' ? NBA.use('socarch') : null;
+  const since = E.sort === 'top' ? { day: DAY, week: 7 * DAY, season: 400 * DAY }[E.range] : DAY;
   let list = (day && day.items) || [];
-  if (arch) list = list.concat(arch[S.range] || []);
+  if (arch) list = list.concat(arch[E.range] || []);
   const now = feedNow();
   list = dedupe(list.filter(it => it && it.id && SRC[it.src] && now - it.time < since));
   if (S.src !== 'all') list = list.filter(it => it.src === S.src);
@@ -177,10 +188,10 @@ function pool() {
 }
 function ranked() {
   const list = pool();
-  const score = scorer(list);
+  const score = scorer(list), sort = eff().sort;
   const scored = list.map(it => ({ it, s: score(it) }));
-  if (S.sort === 'hot') return scored.sort((a, b) => b.s.fast - a.s.fast || b.it.time - a.it.time);
-  if (S.sort === 'top') return scored.sort((a, b) => b.s.big - a.s.big || engagement(b.it) - engagement(a.it));
+  if (sort === 'hot') return scored.sort((a, b) => b.s.fast - a.s.fast || b.it.time - a.it.time);
+  if (sort === 'top') return scored.sort((a, b) => b.s.big - a.s.big || engagement(b.it) - engagement(a.it));
   return diversify(scored);
 }
 
@@ -275,6 +286,7 @@ V.social = () => {
   ['players', 'standings', 'day:'].forEach(k => NBA.use(k));
   const data = NBA.use('social'), err = NBA.status('social').err;
   if (S.sort === 'top' && S.range !== 'day') NBA.use('socarch');
+  const E = eff();
   const all = ranked();
   // Percentile of heat among what's shown, for the flame meter
   const heats = all.map(x => x.s.heat).sort((a, b) => a - b);
@@ -282,7 +294,7 @@ V.social = () => {
   const byId = new Map(all.map(x => [x.it.key, x]));
   // The order on screen holds still while new posts arrive; they wait behind the "new posts" button. The week's and
   // season's lists sort again once their archive has loaded, so it doesn't all land behind the button
-  const key = [S.sort, S.range, S.type, S.src, S.focus, S.sort === 'top' && S.range !== 'day' && NBA.data('socarch') !== undefined].join('|');
+  const key = [E.sort, E.range, E.fb, S.type, S.src, S.focus, E.sort === 'top' && E.range !== 'day' && NBA.data('socarch') !== undefined].join('|');
   if (key !== S.key || !S.shown.length) { S.key = key; S.shown = all.map(x => x.it.key); S.pending = []; }
   else {
     const have = new Set(S.shown);
@@ -309,9 +321,17 @@ V.social = () => {
     <div class="soc-types">${TYPES.map(([k, l]) => `<button class="chip${S.type === k ? ' on' : ''}" data-act="soctype" data-v="${k}" aria-pressed="${S.type === k}">${l}</button>`).join('')}</div>${srcChips}
     ${S.focus ? `<div class="soc-focus">Only posts about <b>${esc(focusName)}</b><button class="chip" data-act="socfocus" data-v="">Clear</button></div>` : ''}</div>`;
   const about = { foryou: 'Ranked by heat: how big and how fast each post is growing against others from its site, cooling with age, with a lift for clips, news, your team and tonight\'s games. Sources are mixed so no one site or account takes over.', hot: 'Fastest-rising first: reactions per hour since posting.', top: `The most reacted-to posts ${S.range === 'day' ? 'of the last 24 hours' : S.range === 'week' ? 'of the last 7 days' : 'of the season'}, each against others from its own site.` }[S.sort];
+  // Today's feed is empty: say so, and when the newest post anywhere is days old, that the sources have stopped
+  let banner = '';
+  if (E.fb) {
+    const arch = NBA.data('socarch') || {}, newest = Math.max(0, ...[...((data && data.items) || []), ...(arch.week || []), ...(arch.season || [])].filter(it => it && SRC[it.src]).map(it => it.time || 0));
+    const stopped = newest && feedNow() - newest > 2 * DAY;
+    const when = newest ? NBA.fmtDate(new Date(newest).toISOString(), { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+    banner = `<div class="soc-banner" role="status"><b>${stopped ? `No new posts since ${esc(when)}` : 'No posts in the last day'}</b><span>${stopped ? "The services this feed reads Reddit and X through have stopped handing out new posts." : 'The feed fills in as the NBA world wakes up.'} Here are the biggest posts ${E.range === 'week' ? 'of the week' : 'of the season'} meanwhile.</span></div>`;
+  }
   let feed;
   if (data === undefined && !err) feed = '<p class="loading">Loading the feed…</p>';
-  else if (!shown.length) feed = `<p class="empty">${err ? "Couldn't load the feed. It will try again shortly." : S.focus || S.type !== 'all' || S.src !== 'all' ? 'Nothing matches these filters yet.' : S.sort === 'top' && S.range !== 'day' && !NBA.data('socarch') ? 'Loading…' : 'No posts yet. The feed fills in as the NBA world wakes up.'}</p>`;
+  else if (!shown.length) feed = `<p class="empty">${err ? "Couldn't load the feed. It will try again shortly." : S.focus || S.type !== 'all' || S.src !== 'all' ? 'Nothing matches these filters yet.' : E.sort === 'top' && E.range !== 'day' && !NBA.data('socarch') ? 'Loading…' : 'No posts yet. The feed fills in as the NBA world wakes up.'}</p>`;
   else feed = shown.slice(0, S.limit).map(x => card(x.it, x.s)).join('') + (shown.length > S.limit ? `<div class="soc-sentinel" aria-hidden="true"></div><button class="btn soc-moreb" data-act="socmore">Show more</button>` : `<p class="soc-end">You're all caught up.</p>`);
   const newPill = S.pending.length ? `<button class="soc-new" data-act="socnew">↑ ${S.pending.length} new post${S.pending.length > 1 ? 's' : ''}</button>` : '';
   const srcState = Object.keys(SRC).map(k => { const s = status[k] || {}; return `<li><span class="sp-badge sb-${k}">${ICON[k]}</span><b>${SRC[k].name}</b><small>${s.ok === false ? esc(s.note || 'Not reachable right now') : `${counts[k] || 0} posts today${s.at ? ' · checked ' + agoEl(Date.parse(s.at), 'sagotxt') : ''}`}</small></li>`; }).join('');
@@ -319,7 +339,7 @@ V.social = () => {
     ${tr.teams.length ? `<div class="card"><div class="card-h"><h3>Trending teams</h3></div><ol class="soc-trend">${tr.teams.map(({ x, c }, i) => `<li><button data-act="socfocus" data-v="t${esc(x.id)}" aria-pressed="${S.focus === 't' + x.id}"><span class="rk">${i + 1}</span>${UI.logo(x, 22)}<b>${esc(x.name || x.abbr)}</b><small>${c} post${c > 1 ? 's' : ''}</small></button></li>`).join('')}</ol></div>` : ''}
     <div class="card"><div class="card-h"><h3>Sources</h3></div><ul class="soc-state">${srcState}</ul><p class="note soc-about">${esc(about)}</p></div></aside>`;
   return `<section class="sec soc">${head}${stories}
-    <div class="soc-grid"><div class="soc-main">${filters}<div class="soc-ptr" aria-hidden="true"><span class="soc-ptr-ic">${STAT.refresh}</span><span class="soc-ptr-t">Pull to refresh</span></div>${newPill}<div class="soc-feed">${feed}</div></div>${rail}</div></section>`;
+    <div class="soc-grid"><div class="soc-main">${filters}<div class="soc-ptr" aria-hidden="true"><span class="soc-ptr-ic">${STAT.refresh}</span><span class="soc-ptr-t">Pull to refresh</span></div>${newPill}${banner}<div class="soc-feed">${feed}</div></div>${rail}</div></section>`;
 };
 
 /* ---------- actions (filters and viewing only: nothing here posts or reacts) ---------- */
@@ -415,7 +435,7 @@ async function refresh() {
   if (refreshing) return;
   refreshing = true;
   document.documentElement.classList.add('soc-refreshing');
-  try { await Promise.allSettled([NBA.need('social', true), S.sort === 'top' && S.range !== 'day' ? NBA.need('socarch', true) : null]); }
+  try { await Promise.allSettled([NBA.need('social', true), eff().sort === 'top' && eff().range !== 'day' ? NBA.need('socarch', true) : null]); }
   finally {
     refreshing = false;
     document.documentElement.classList.remove('soc-refreshing');

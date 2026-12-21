@@ -770,6 +770,42 @@ UI.busy = () => !!(UI.drawer || UI.settingsOpen || ($('#vid') && $('#vid').open)
   }, { passive: true });
 })();
 
+/* Pull down at the top of any page to refresh it, in the Home Screen app (it has no reload button). It rides on iOS's
+   own rubber band at the top of the page, read from passive scroll events, so it never holds up scrolling. The Social
+   tab has its own pull */
+(() => {
+  const GO = 70;
+  let el = null, down = false, armed = false, busy = false;
+  const on = () => UI.ptrTest || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const ind = () => {
+    if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<svg viewBox="0 0 20 20" width="20" height="20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.7h-3.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'; document.body.appendChild(el); }
+    return el;
+  };
+  addEventListener('touchstart', () => { down = true; }, { passive: true, capture: true });
+  addEventListener('scroll', () => {
+    if (busy || !on()) return;
+    const pull = -window.scrollY;
+    if (pull <= 0 || document.documentElement.dataset.tab === 'social' || UI.busy()) { if (el) el.style.opacity = '0'; armed = false; return; }
+    const i = ind();
+    i.style.opacity = String(Math.min(1, pull / GO));
+    i.style.transform = `translate(-50%, ${Math.round(Math.min(pull, GO * 1.4) * .55)}px) rotate(${Math.round(pull * 3)}deg)`;
+    armed = down && pull >= GO;
+    i.classList.toggle('ready', armed);
+  }, { passive: true });
+  addEventListener('touchend', async e => {
+    if (e.touches && e.touches.length) return;
+    down = false;
+    if (!armed || busy) return;
+    armed = false; busy = true;
+    const i = ind();
+    i.classList.add('busy');
+    try { await NBA.refreshAll(); } catch (err) { /* the header says when ESPN can't be reached */ }
+    i.classList.remove('busy', 'ready');
+    i.classList.add('done');
+    setTimeout(() => { i.classList.remove('done'); i.style.opacity = '0'; busy = false; }, 700);
+  }, { passive: true, capture: true });
+})();
+
 /* ---------- game drawer ---------- */
 const BOX_COMPACT = ['minutes', 'points', 'rebounds', 'assists', 'fieldGoalsMade-fieldGoalsAttempted', 'threePointFieldGoalsMade-threePointFieldGoalsAttempted', 'plusMinus'];
 // [ESPN stat, label, made-attempted split, a percentage, fewer is better]. Technicals only show when someone has one

@@ -1327,6 +1327,10 @@ let fails = 0;
 const BACKOFF = [3000, 6000, 12000, 24000, 48000];
 // Lift every resource's 30 s retry lock, after a reconnect or resume
 NBA.retryNow = () => RES.forEach(r => { r.retry = 0; });
+/* Pull to refresh (ui.js): everything loaded counts as out of date, so the page on screen fetches all it shows again as
+   it renders. The big files that change once a day or less are left alone */
+const STEADY = new Set(['alltime', 'extras', 'athlete', 'career', 'awards', 'month', 'pm', 'pmlead']);
+NBA.refreshAll = () => { RES.forEach((r, k) => { if (!STEADY.has(k.split(':')[0])) { r.t = 0; r.retry = 0; } }); return NBA.poll(); };
 NBA.poll = async () => {
   clearTimeout(pollTimer);
   if (!document.hidden) {

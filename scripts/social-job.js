@@ -62,6 +62,13 @@ const linked = (fresh.reddit || []).map(it => it.dup).filter(d => d && d.startsW
 state.xSlot = ((state.xSlot ?? -1) + 1) % 3;
 await run('x', 'X', () => readX({ get, prev: mine('x'), now, extra: linked, log, slot: state.xSlot }));
 
+// A source that read fine but handed back nothing from the last six hours isn't working either: Arctic Shift stopped
+// collecting r/nba posts in Dec 2026 and kept serving the old ones, and X refused every lookup. The site says so
+for (const [src, items] of Object.entries(fresh)) {
+  const newest = Math.max(0, ...(items || []).map(it => it.time || 0));
+  if (now - newest > 6 * 3600000) status[src] = Object.assign({}, status[src], { ok: false, tried: new Date().toISOString(),
+    note: newest ? `No new posts since ${new Date(newest).toISOString().slice(0, 10)}: the service it's read through has stopped collecting them` : 'No posts could be read: the service it is read through refused every request' });
+}
 // Removed posts leave the day's feed and the week's and season's lists, which would otherwise carry their old copies on
 prev.items = prev.items.filter(it => !gone.has(it.id));
 ['week', 'season'].forEach(k => { prevArch[k] = prevArch[k].filter(it => !gone.has(it.id)); });

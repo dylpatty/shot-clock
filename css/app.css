@@ -2105,6 +2105,10 @@ a.hchip,button.hchip{cursor:pointer}
 .soc-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .soc-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
 .soc-pill.live{color:var(--live);border-color:color-mix(in srgb,var(--live) 40%,var(--line))}
+/* When today's feed is empty: why, and what's shown instead */
+.soc-banner{display:flex;flex-direction:column;gap:4px;margin:0 0 14px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:12px;background:var(--warn-soft);font-size:13px;line-height:1.4}
+.soc-banner b{color:var(--ink);font-size:14px}
+.soc-banner span{color:color-mix(in srgb,var(--ink) 78%,var(--muted))}
 .soc-refresh{border-color:var(--line);background:var(--card)}
 .soc-refresh svg,.soc-ptr-ic svg{width:18px;height:18px;display:block}
 html.soc-refreshing .soc-refresh svg,.soc-ptr.busy .soc-ptr-ic svg{animation:soc-spin .8s linear infinite}
@@ -2278,6 +2282,26 @@ html.soc-dragging,html.soc-dragging *{cursor:grabbing!important;user-select:none
 /* Under the box score (or whichever tab is open), set off from it by a line */
 .dr-videos{display:flex;flex-direction:column;gap:10px;margin-top:10px;padding-block:16px 24px;border-top:1px solid var(--line)}
 .dr-vh .bx-team{margin:6px 0 0}
+
+/* Pull to refresh in the Home Screen app (ui.js): an arrow under the header that turns as you pull and spins while
+   the page refreshes */
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + var(--top-h,56px) + 6px);z-index:39;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;
+  background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--muted);opacity:0;pointer-events:none;transform:translate(-50%,0)}
+.ptr.ready{color:var(--accent);border-color:var(--accent)}
+.ptr.busy{opacity:1 !important;color:var(--accent);animation:ptr-spin .7s linear infinite}
+.ptr.done{opacity:1 !important;color:var(--win)}
+@keyframes ptr-spin{from{transform:translate(-50%,40px) rotate(0)}to{transform:translate(-50%,40px) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ptr.busy{animation:none}}
+/* Phones: the favorite-team picker is the team's logo with a small arrow; tapping it opens the same menu. Its name was cut
+   to "Warri…" beside the live button */
+@media (max-width:640px){
+  .hdr-team:has(img){position:relative;flex:none;gap:3px;width:48px;height:34px;justify-content:center;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+  .hdr-team:has(img) img{display:block;width:24px;height:24px}
+  .hdr-team:has(img)::after{content:"";width:5px;height:5px;margin:-3px 0 0 1px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg)}
+  .hdr-team:has(img) .ht-col{position:absolute;inset:0}
+  .hdr-team:has(img) select{position:absolute;inset:0;width:100%;height:100%;min-width:0;max-width:none;opacity:0;cursor:pointer}
+  .hdr-team:has(img):focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+}
 
 /* ---------- touch ---------- */
 /* Fingers need about 44px: bigger buttons on touch screens, and invisible hit areas around chips and small links.
