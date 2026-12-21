@@ -255,7 +255,7 @@ NBA.playerCard = id => {
   const teamId = (r && r.teamId) || (s && s.teamId) || '', t = NBA.T(teamId);
   const back = UI.drawerBack ? `<button class="chip dr-back" data-act="drawerback">← ${esc(UI.drawerBack.title || 'Back to game')}</button>` : '';
   const bar = `<div class="dr-bar dpad"><button class="ib" data-act="close" aria-label="Close player">${UI.I.close}</button>
-    <span class="dr-title" id="dr-title">${esc(name)}</span>${back}<a class="ext" href="https://www.espn.com/nba/player/_/id/${esc(id)}" target="_blank" rel="noopener">Open on ESPN ↗</a></div>`;
+    <span class="dr-title" id="dr-title">${esc(name)}</span>${back}<button class="ib" data-act="share" data-k="player" data-id="${esc(id)}" aria-label="Share this player">${UI.I.share}</button><a class="ext" href="https://www.espn.com/nba/player/_/id/${esc(id)}" target="_blank" rel="noopener"><span class="ext-l">Open on </span>ESPN ↗</a></div>`;
   if (!r && !s) return bar + `<div class="dpad pc-wait">${!done || (!stats && !NBA.status('players').err) ? '<p class="loading">Loading player…</p>' : `<p class="empty">This player isn't on a current NBA roster.</p>`}</div>`;
   const pos = (r && r.pos) || (s && s.pos) || '', headshot = (r && r.headshot) || (s && s.headshot);
 

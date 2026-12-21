@@ -1085,7 +1085,7 @@ NBA.actions.share = async a => {
     const s = NBA.data('summary:' + id) || findGame(id);
     // No spoilers: a score that's still hidden here isn't put in the message either
     if (s && s.away && s.home) text = NBA.S.spoilers && s.state !== 'pre' && !st.revealed.has(id) ? `${s.away.full} at ${s.home.full}` : s.state === 'pre' ? `${s.away.full} at ${s.home.full}, ${NBA.fmtDate(s.date)} ${NBA.fmtTime(s.date)}` : `${s.away.abbr} ${s.away.score}, ${s.home.abbr} ${s.home.score} (${NBA.detail(s)})`;
-  } else { const p = NBA.playerById(id); if (p) text = `${p.name}: ${NBA.fix(p.pts)} points, ${NBA.fix(p.reb)} rebounds, ${NBA.fix(p.ast)} assists a game`; }
+  } else { const p = NBA.playerById(id); if (p && p.gp) text = `${p.name}: ${NBA.fix(p.pts)} points, ${NBA.fix(p.reb)} rebounds, ${NBA.fix(p.ast)} assists a game`; }
   try {
     if (navigator.share) { await navigator.share({ title: 'Full Court', text, url }); return; }
     await navigator.clipboard.writeText(text + ' ' + url);

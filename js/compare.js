@@ -73,7 +73,10 @@ NBA.views.compare = arg => {
   const top = NBA.topPlayers(10).map(x => x.p), mine = NBA.topPlayers(60).map(x => x.p).find(p => p.teamId === NBA.S.myTeam), last = p => NBA.surname(p.name);
   const pairs = [[top[0], top[1]], [top[2], top[3]], mine && top[0] && mine !== top[0] ? [mine, top[0]] : null, [top[4], top[5]], [top[6], top[7]]].filter(x => x && x[0] && x[1]);
   const sugg = `<div class="pv-sugg">${pairs.map(([x, y]) => `<a class="chip" href="#compare/${esc(x.id)}-${esc(y.id)}">${esc(last(x))} vs ${esc(last(y))}</a>`).join('')}</div>`;
-  if (!pa || !pb) return `<section class="sec">${head}<div class="card pv-card">${pickers}</div>${sugg}</section>`;
+  // Nothing picked yet: a few face-offs to start from, with faces and scoring averages
+  const face = p => `<span class="pv-f">${UI.hs(p.headshot, 'pv-fh', 200)}<b>${esc(last(p))}</b><small>${esc(NBA.T(p.teamId).abbr || '')} · ${NBA.fix(p.pts)} PTS</small></span>`;
+  const faces = `<h3 class="pv-try">Try one of these</h3><div class="pv-faces">${pairs.map(([x, y]) => `<a class="card pv-fo" href="#compare/${esc(x.id)}-${esc(y.id)}">${face(x)}<i>vs</i>${face(y)}</a>`).join('')}</div>`;
+  if (!pa || !pb) return `<section class="sec">${head}<div class="card pv-card">${pickers}</div>${S.slot < 0 ? faces : ''}</section>`;
   const a = line(pa.id), b = line(pb.id);
   const seg = `<div class="seg sm" role="group" aria-label="Range">${[['season', 'This season'], ['last10', 'Last 10 games']].map(([v, l]) => `<button data-act="cmprange" data-v="${v}" aria-pressed="${S.range === v}">${l}</button>`).join('')}</div>`;
   let body;

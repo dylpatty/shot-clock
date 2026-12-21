@@ -2390,6 +2390,15 @@ html.soc-dragging,html.soc-dragging *{cursor:grabbing!important;user-select:none
 .pv-b{display:block;height:7px;border-radius:4px;background:var(--card-2);overflow:hidden}
 .pv-b i{display:block;height:100%;border-radius:4px;background:var(--b)}
 .pv-b.l i{margin-left:auto;background:var(--a)}
+.pv-try{margin:6px 0 -4px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.pv-faces{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.pv-fo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:12px 14px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.pv-fo i{font-style:normal;font-family:var(--f-display);font-size:18px;font-weight:800;color:var(--accent)}
+.pv-f{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}
+.pv-f .pv-fh{width:92px;height:67px;object-fit:contain}
+.pv-f b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+.pv-f small{font-size:12px;color:var(--muted)}
+@media (hover:hover){.pv-fo:hover{border-color:var(--accent)}}
 .pv-sugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 @media (max-width:640px){.pv-card{padding:12px}.pv-p b{font-size:18px}.pv-r{grid-template-columns:2.5em minmax(0,1fr) 5.6em minmax(0,1fr) 2.5em;gap:6px}.pv-r>b{font-size:18px}.pv-r em{font-size:11px}.pv-s.pick .field{font-size:16px;padding:0 9px}}
 /* How exciting a finished game was, out of 10 (js/shots.js): a small badge on its card, lit from 7.5 up */
