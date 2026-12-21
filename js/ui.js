@@ -238,15 +238,35 @@ UI.line = g => {
 /* Makes el's content match html by swapping only the pieces that differ, so a live refresh that changes one score
    leaves every other card (and its logos) alone. Replacing everything made the page flash and stutter on phones.
    Game cards and rows are swapped whole; anything else is walked into */
-function sync(a, b) {
+const copyAttrs = (x, y) => {
+  for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+  for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+};
+/* f is the search box being typed in, if there is one. It stays the very same element and never leaves the page, since
+   an iPhone closes its keyboard when a focused box is replaced, even by its twin; what's around it is swapped as usual */
+function sync(a, b, f) {
   const A = [...a.childNodes], B = [...b.childNodes];
+  if (f && a.contains(f)) {
+    const i = A.findIndex(n => n.contains(f)), j = B.findIndex(n => n.nodeType === 1 && (n.id === f.id || n.querySelector('#' + CSS.escape(f.id))));
+    if (j >= 0 && A[i].nodeName === B[j].nodeName) {
+      const x = A[i], y = B[j];
+      if (A.length !== B.length || i !== j) {
+        A.forEach(n => { if (n !== x) n.remove(); });
+        B.slice(0, j).forEach(n => a.insertBefore(n, x));
+        a.append(...B.slice(j + 1));
+      } else B.forEach((n, k) => { if (k !== i && !A[k].isEqualNode(n)) a.replaceChild(n, A[k]); });
+      copyAttrs(x, y);
+      if (x !== f) sync(x, y, f);
+      else if (y.hasAttribute('value') && y.getAttribute('value') !== f.value) f.value = y.getAttribute('value');
+      return;
+    }
+  }
   if (A.length !== B.length) { a.replaceChildren(...B); return; }
   for (let i = 0; i < B.length; i++) {
     const x = A[i], y = B[i];
     if (x.isEqualNode(y)) continue;
     if (x.nodeType === 1 && y.nodeType === 1 && x.tagName === y.tagName && x.id === y.id && x.childElementCount && y.childElementCount && !x.matches('.game, .line, .hg, svg, table')) {
-      for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
-      for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+      copyAttrs(x, y);
       sync(x, y);
     } else a.replaceChild(y, x);
   }
@@ -283,11 +303,12 @@ UI.paint = (el, html, morph) => {
   // Sideways strips marked data-sx (the video rows) keep their place when the part around them is rebuilt
   const sx = {};
   el.querySelectorAll('[data-sx]').forEach(n => { if (n.scrollLeft) sx[n.dataset.sx] = n.scrollLeft; });
-  if (morph && el.firstChild) { const t = document.createElement('template'); t.innerHTML = html; sync(el, t.content); }
+  const typing = a && a.id && a.tagName === 'INPUT' && /^(search|text)$/.test(a.type) && el.contains(a) ? a : null;
+  if ((morph || typing) && el.firstChild) { const t = document.createElement('template'); t.innerHTML = html; sync(el, t.content, typing); }
   else el.innerHTML = html;
   UI.tick(el);
   for (const k in sx) { const n = el.querySelector(`[data-sx="${CSS.escape(k)}"]`); if (n) n.scrollLeft = sx[k]; }
-  if (sel) {
+  if (sel && document.activeElement !== a) {
     const n = el.querySelector(sel);
     if (n) {
       n.focus({ preventScroll: true });
@@ -1081,7 +1102,7 @@ UI.toast = msg => {
 UI.redraw = () => renderDrawer();
 function liveStrip(data) {
   const ls = NBA.liveSit(data);
-  if (!ls) return '';
+  if (!ls) return wakeChip();
   const f = NBA.gameFlow(data), run = f && f.cur && f.cur.n >= 6 ? f.cur : null;
   const per = data.clockS === 0 ? data.period + 1 : data.period;
   const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

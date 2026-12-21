@@ -1155,6 +1155,7 @@ button.q-face{cursor:pointer}
 .hchip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;text-decoration:none}
 a.hchip,button.hchip{cursor:pointer}
 @media (hover:hover){a.hchip:hover,button.hchip:hover{border-color:var(--muted)}}
+.hchip.wait{color:transparent;user-select:none}
 .hchip.live{color:var(--live);border-color:color-mix(in srgb,var(--live) 50%,var(--line))}
 .hchip.mine{border-color:color-mix(in srgb,var(--tc) 65%,var(--line))}
 .hchip img{width:18px;height:18px;object-fit:contain}
@@ -2307,6 +2308,12 @@ html.soc-dragging,html.soc-dragging *{cursor:grabbing!important;user-select:none
 .wg-w small{display:block;margin-top:1px;font-size:11px;color:var(--accent);max-width:96px;overflow:hidden;text-overflow:ellipsis}
 .ln2-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line-2);border-top:1px solid var(--line-2)}
 .ln2{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:13px var(--pad) 14px;background:var(--card);cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* Held open while last night's scores load */
+.ln2.wait{height:158px;cursor:default}
+.ln2.wait i{display:block;height:12px;width:55%;border-radius:6px;background:var(--card-2)}
+.ln2.wait i:nth-child(2){height:24px;width:82%}
+.ln2.wait i:nth-child(3){width:40%}
+@media (min-width:641px){.ln2.wait{height:145px}}
 .ln2-k{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
 .ln2-k .gx{letter-spacing:0}
 .nb{white-space:nowrap}

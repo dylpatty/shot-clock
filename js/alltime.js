@@ -97,15 +97,19 @@ const pace = (r, avg) => {
   const p = r.on && r.espn && NBA.playerById(r.espn), inj = p && NBA.injuryNow(NBA.injuryOf(r.espn));
   return p && p.gp && !(inj && inj.out) ? (avg ? p[avg] || 0 : 1) : 0;
 };
-let chaseMemo = null, chaseKey = '';
+let chaseMemo = null, chaseAt = 0, chaseFresh = false;
 NBA.chases = n => {
   const d = NBA.data('alltime');
   if (!d || !NBA.players()) return [];
-  const rows = rowsOf(d, 'rs'), ix = rows.ix, key = rows.key + '|' + NBA.status('injuries').t;
-  if (chaseKey !== key) {
-    const all = [];
+  // Worked out again every half hour at most, and once when this launch's own stats and injuries replace the kept ones:
+  // totals only move with a game, and going through 5,000 careers takes a phone a moment
+  const fresh = !!NBA.status('players').t && !!NBA.status('injuries').t;
+  if (!chaseMemo || (fresh && !chaseFresh) || Date.now() - chaseAt > 30 * 60000) {
+    const rows = rowsOf(d, 'rs'), ix = rows.ix, all = [];
     CHASE.forEach(([k, word, avg]) => {
-      const c = ix[k], top = rows.filter(r => r.v[c] != null).sort((a, b) => b.v[c] - a.v[c]), rankOf = new Map(top.map((r, i) => [r, i]));
+      // Only the top 100 and the one above each matter, so the rest are never sorted as rows
+      const c = ix[k], vals = Float64Array.from(rows, r => r.v[c] || 0).sort(), cut = vals[Math.max(0, vals.length - 102)];
+      const top = rows.filter(r => r.v[c] != null && r.v[c] >= cut).sort((a, b) => b.v[c] - a.v[c]), rankOf = new Map(top.map((r, i) => [r, i]));
       rows.forEach(r => {
         if (!r.on || !r.espn || r.v[c] == null) return;
         const p = NBA.playerById(r.espn), rate = pace(r, avg);
@@ -118,7 +122,7 @@ NBA.chases = n => {
       });
     });
     chaseMemo = all.sort((a, b) => a.s - b.s);
-    chaseKey = key;
+    chaseAt = Date.now(); chaseFresh = fresh;
   }
   // One line per player, so a star near three marks doesn't fill the list
   const seen = new Set();

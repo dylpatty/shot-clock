@@ -64,7 +64,10 @@ NBA.lastNight = () => {
   const real = today.games.filter(g => !isPP(g));
   if (real.some(g => g.state === 'in') || (real.some(NBA.isFinal) && real.some(g => g.state === 'pre'))) return '';
   let games = real.filter(NBA.isFinal), when = 'Tonight';
-  if (!games.length) { const y = NBA.use('day:' + NBA.paramOf(NBA.shiftIso(NBA.today, -1))); if (!y) return ''; games = y.games.filter(NBA.isFinal); when = 'Last night'; }
+  if (!games.length) { const y = NBA.use('day:' + NBA.paramOf(NBA.shiftIso(NBA.today, -1))); 
+    // Its space is held while it loads, so the page below doesn't jump when it lands
+    if (!y) return NBA.status('day:' + NBA.paramOf(NBA.shiftIso(NBA.today, -1))).err ? '' : `<div class="card ln2-card" aria-hidden="true"><div class="card-h"><h3>Last night</h3></div><div class="ln2-grid">${'<div class="ln2 wait"><i></i><i></i><i></i></div>'.repeat(4)}</div></div>`;
+    games = y.games.filter(NBA.isFinal); when = 'Last night'; }
   if (games.length < 2) return '';
   const margin = g => Math.abs((+g.away.score || 0) - (+g.home.score || 0)), ot = g => g.home.lines.length > 4;
   // The rating needs a game's play-by-play, so only the closest few are read for it (each is kept once worked out)
@@ -98,7 +101,7 @@ NBA.lastNight = () => {
     return { g, worst, at };
   }).sort((x, y) => y.worst - x.worst)[0];
   if (back && back.worst >= 9) used.add(back.g.id);
-  if (back && back.worst >= 9) tiles.push(tile(back.g, 'Comeback', `${esc(win(back.g).name)} from ${back.worst} down`, `Behind ${back.worst} after ${back.at === 2 ? 'the half' : back.at === 1 ? 'one quarter' : 'three'}, won ${esc(win(back.g).score)}-${esc(lose(back.g).score)}`));
+  if (back && back.worst >= 9) tiles.push(tile(back.g, 'Comeback', `${esc(win(back.g).name)} from ${back.worst} down`, `Behind ${back.worst} ${back.at === 2 ? 'at the half' : back.at === 1 ? 'after one quarter' : 'after three quarters'}, won ${esc(win(back.g).score)}-${esc(lose(back.g).score)}`));
   const pct = t => { const m = /^(\d+)-(\d+)/.exec(t.record || ''); return m && +m[1] + +m[2] > 5 ? +m[1] / (+m[1] + +m[2]) : null; };
   const ups = games.map(g => ({ g, d: pct(win(g)) == null || pct(lose(g)) == null ? 0 : pct(lose(g)) - pct(win(g)) })).filter(x => x.d >= .18 && x.g !== (back && back.worst >= 9 && back.g)).sort((x, y) => y.d - x.d)[0];
   if (ups) used.add(ups.g.id);
@@ -110,10 +113,10 @@ NBA.lastNight = () => {
 };
 
 /* ---------- history watch ---------- */
-// The all-time file is big, so it's only asked for once Home has been up a few seconds; the app keeps a copy (sw.js)
+// The all-time file is big, so it's asked for just after everything else on Home; the app keeps a copy (sw.js)
 let asked = false;
 NBA.historyCard = () => {
-  if (!asked) { asked = true; setTimeout(() => { NBA.need('alltime').catch(() => {}); }, 5000); }
+  if (!asked) { asked = true; setTimeout(() => { NBA.need('alltime').catch(() => {}); }, 1500); }
   const list = NBA.chases ? NBA.chases(5) : [];
   return list.length ? `<div class="card hm hm-hist"><div class="card-h"><h3>History watch</h3><div class="end"><a class="chip" href="#stats" data-act="alltime">All-time leaders</a></div></div>${NBA.chaseList(list)}</div>` : '';
 };

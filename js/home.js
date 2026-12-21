@@ -540,7 +540,8 @@ function heroMessage({ now, games, live, myId, t, sch, mine, loaded }) {
 function previewLine(g, myId, t, now) {
   if (new Date(g.date) - now > 36 * 3600000) return '';
   const pv = NBA.use('preview:' + g.id);
-  if (!pv) return '';
+  // Its two lines are held open while it loads, so the page below doesn't jump when it lands
+  if (!pv) return NBA.status('preview:' + g.id).err ? '' : '<span class="nx-pv" aria-hidden="true">&nbsp;<br>&nbsp;</span>';
   const pct = pv.pred ? (g.home ? pv.pred.home : pv.pred.away) : NaN;
   const inj = ((pv.injuries || []).find(x => x.teamId === myId) || { list: [] }).list
     .filter(i => /^(?:out|day-to-day|doubtful|questionable)$/i.test(i.status))
@@ -691,7 +692,7 @@ V.home = () => {
   const myLive = live.find(g => g.away.id === myId || g.home.id === myId);
   // Every chip is about today's games, so each lands on today's schedule even if Schedule was left on another day.
   // The next-tip chip steps aside when the next tip is your team's: the panel already counts down to it.
-  const chips = [
+  const chips = !day && !NBA.status('day:').err ? '<span class="hchip wait" aria-hidden="true">10 games on Monday</span><span class="hchip wait" aria-hidden="true">Next tip in 10 hr 10 min</span>' : [
     day ? `<a class="hchip" href="#schedule" data-act="golive"><b>${games.length}</b> game${games.length === 1 ? '' : 's'} on ${esc(NBA.fmtDay(day.day, { weekday: 'long' }))}</a>` : '',
     live.length ? `<a class="hchip live" href="#schedule" data-act="golive"><i class="dot blink"></i><b>${live.length}</b> live now</a>` : '',
     nextTip && !(myNext && myNext.id === nextTip.id) ? `<a class="hchip" href="#schedule" data-act="golive">Next tip in <b>${esc(countdown(nextTip.date))}</b></a>` : '',
