@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T19:51:01.751Z",
+  "updated": "2026-12-22T17:35:21.104Z",
   "season": 2027,
   "sources": {"salary":"Basketball-Reference","wingspan":"Crafted NBA and the NBA Draft Combine"},
   "players": {
@@ -82,7 +82,7 @@
     "3136195": {"nm":"Karl-Anthony Towns","tid":"18","no":"32","pos":"C","pay":[[2027,57078728],[2028,61015192,"P"]],"gtd":57078728,"tm":"NY","wing":87.5,"wht":83},
     "3136196": {"nm":"Trey Lyles","tid":"16","no":"41","pos":"F","pay":[[2027,2449421]],"gtd":2449421,"tm":"MIN","wing":85.5,"wht":81},
     "3136777": {"nm":"Jae'Sean Tate","tid":"10","no":"8","pos":"F","pay":[[2027,2449421]],"gtd":2449421,"tm":"HOU","wing":80,"wht":76},
-    "3137259": {"nm":"Gabe Vincent","tid":"23","pos":"G","pay":[[2027,1970799]],"gtd":0,"tm":"SAC"},
+    "3137259": {"nm":"Gabe Vincent","tid":"23","no":"10","pos":"G","pay":[[2027,1970799]],"gtd":0,"tm":"SAC"},
     "3138160": {"nm":"Caleb Martin","tid":"6","no":"16","pos":"F","pay":[[2027,10001493],[2028,9371351,"P"]],"gtd":10001493,"tm":"DAL","wing":82.25,"wht":76},
     "3138196": {"nm":"Cameron Johnson","tid":"7","no":"23","pos":"F","pay":[[2027,23062500]],"gtd":23062500,"tm":"DEN","wing":82,"wht":79},
     "3146557": {"nm":"Jock Landale","tid":"1","no":"31","pos":"C","pay":[[2027,14100000]],"gtd":14100000,"tm":"ATL","wing":86,"wht":83},
@@ -340,7 +340,7 @@
     "4683778": {"nm":"Jared McCain","tid":"25","no":"3","pos":"G","pay":[[2027,4422600,"T"],[2028,6784268,"T"]],"gtd":11206868,"tm":"OKC","wing":75.5,"wht":74},
     "4683860": {"nm":"Quadir Copeland","tid":"10","no":"25","pos":"G"},
     "4683934": {"nm":"Jahmai Mashack","tid":"29","no":"21","pos":"G"},
-    "4683935": {"nm":"Blake Wesley","tid":"11","no":"8","pos":"G"},
+    "4683935": {"nm":"Blake Wesley","tid":"11","no":"8","pos":"G","pay":[[2027,1604793]],"gtd":0,"tm":"IND"},
     "4684208": {"nm":"Brooks Barnhizer","tid":"25","no":"23","pos":"F"},
     "4684269": {"nm":"Kylan Boswell","tid":"30","no":"18","pos":"G","wing":79,"wht":73.25},
     "4684272": {"nm":"Ja'Kobe Walter","tid":"28","no":"14","pos":"G","pay":[[2027,3811800,"T"],[2028,5870172,"T"]],"gtd":9681972,"tm":"TOR","wing":82,"wht":76.25},
