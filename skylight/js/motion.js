@@ -31,6 +31,26 @@ export function sheet(d) {
   d.addEventListener('touchend', up); d.addEventListener('touchcancel', up);
 }
 
+/* A number that changes like the wheels of a counter: each digit rolls to the next, and the wheels carry each other along */
+export class Roll {
+  constructor(e) { this.e = e; this.x = null; this.v = 0; this.t = null; }
+  to(txt, dt, jump) {
+    const n = Number(txt.replace('−', '-')); if (!Number.isFinite(n)) { this.x = null; if (this.t !== txt) this.e.textContent = this.t = txt; return; }
+    if (this.x === null || jump || Math.abs(n - this.x) > 25) { this.x = n; this.v = 0; } else if (this.x !== n) { const w = 15, h = Math.min(dt, .05) / 4; for (let i = 0; i < 4; i++) { this.v += (-w * w * (this.x - n) - 2 * .92 * w * this.v) * h; this.x += this.v * h; } if (Math.abs(this.x - n) < .004 && Math.abs(this.v) < .05) { this.x = n; this.v = 0; } }
+    if (this.x === n) { if (this.t !== txt) { this.e.textContent = this.t = txt; this.e.classList.remove('rolling'); this.c = null; this.e.style.width = ''; } return; }
+    const a = Math.floor(this.x), f = this.x - a, k = f * f * (3 - 2 * f), s = q => (q < 0 ? '−' : '') + Math.abs(q), A = s(a), B = s(a + 1), N = Math.max(A.length, B.length); this.t = null;
+    if (!this.c || this.c.length !== N) { this.e.classList.add('rolling'); this.e.innerHTML = '<span><b></b><b></b></span>'.repeat(N); this.c = [...this.e.children].map(q => ({ q, a: q.firstChild, b: q.lastChild })); this.w = {}; }
+    this.c.forEach((c, i) => { const x = A[i - N + A.length] ?? '', y = B[i - N + B.length] ?? '', same = x === y, wx = this.wide(x), wy = this.wide(y); if (c.a._t !== x) c.a.textContent = c.a._t = x; if (c.b._t !== y) c.b.textContent = c.b._t = y; c.q.style.width = (wx + (wy - wx) * k).toFixed(2) + 'px'; const p = same ? 0 : k; c.a.style.transform = 'translate3d(0,' + (-p * 44).toFixed(2) + '%,0) scale(' + (1 - .14 * p).toFixed(3) + ')'; c.a.style.opacity = same ? 1 : ((1 - p) ** 1.7).toFixed(3); c.b.style.transform = 'translate3d(0,' + ((1 - p) * 44).toFixed(2) + '%,0) scale(' + (.86 + .14 * p).toFixed(3) + ')'; c.b.style.opacity = same ? 0 : (p ** 1.4).toFixed(3); });
+  }
+  wide(ch) { if (!ch) return 0; return this.w[ch] ??= (() => { const m = document.createElement('span'); m.style.cssText = 'position:absolute;visibility:hidden'; m.textContent = ch; this.e.append(m); const w = m.getBoundingClientRect().width / (this.e.parentNode.getBoundingClientRect().width / this.e.parentNode.offsetWidth || 1); m.remove(); return w; })(); }
+}
+
+/* Light where the finger touches glass */
+document.addEventListener('pointerdown', e => {
+  if (reduced) return; const g = e.target.closest?.('.card,.orb,.bub,#dock,.wide-btn,.city .go,.chip,.alert,.done'); if (!g) return; const t = g.classList.contains('bub') ? g.querySelector('.orb') : g, r = t.getBoundingClientRect(), i = document.createElement('i'), d = Math.max(150, Math.min(340, Math.max(r.width, r.height) * 1.3)); i.className = 'shine'; const w = document.createElement('i'); w.className = 'shines'; w.append(i); i.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + (e.clientX - r.left - d / 2) + 'px;top:' + (e.clientY - r.top - d / 2) + 'px'; t.append(w);
+  const a = i.animate([{ opacity: 0, transform: 'scale(.35)' }, { opacity: 1, transform: 'scale(.8)', offset: .22 }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 850, easing: 'cubic-bezier(.2,.7,.3,1)' }); a.onfinish = a.oncancel = () => w.remove();
+}, { passive: true });
+
 /* Words that change fade through each other */
 export function swap(e, s) { if (e._s === s) return; const first = e._s === undefined; e._s = s; if (first || reduced || document.hidden) { e.textContent = s; return; } e._a?.cancel(); const a = e._a = e.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(5px)' }], { duration: 170, easing: 'ease-in', fill: 'forwards' }); a.onfinish = () => { e.textContent = e._s; a.cancel(); e._a = e.animate([{ opacity: 0, filter: 'blur(5px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, easing: 'ease-out' }); }; }
 document.addEventListener('touchstart', () => {}, { passive: true });   // lets a press show on an iPhone

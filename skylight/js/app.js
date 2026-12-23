@@ -2,7 +2,7 @@
 import { S, save, reset, firstRun, setUnits, CARDS, ACTIVITIES, best, cached, load, forget, normals, search, watch, far, lend, nameOf, glance, idOf, heavens, crossings, moonName, clamp, mix, sst, now, esc, T as conv, deg, span, spd, rain, rainN, snow, press, dist, snowy, wet, word, kind, compass, heat, heatC, doy } from './data.js';
 import { Sky, paintMoon, backdrop, palette, css, LOOKS, GROUNDS } from './sky.js';
 import * as Sound from './sound.js';
-import { reduced, Spring, tick, moving, openSheet, closeSheet, sheet, swap, veil } from './motion.js';
+import { Roll, reduced, Spring, tick, moving, openSheet, closeSheet, sheet, swap, veil } from './motion.js';
 import { Dial, PX, use } from './dial.js';
 import { Bubbles } from './bubbles.js';
 
@@ -243,10 +243,20 @@ function here() { S.follow = true; save(); atMe = true; tries = 0; toast('Findin
 
 const I = { up: '<svg viewBox="0 0 24 24"><path d="m6 14.5 6-6 6 6"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></svg>', x: '<svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>' };
 let edit = false, seen = [];
+// Each place in the list is shown with its own live sky, drawn by the same code as the big one, one a frame
+const skies = new Map(); let todo = [];
+function portrait() {
+  if (!todo.length || !sky.ok || veil < .45 || !$('cities').open) return; const i = todo.shift(), p = S.places[i]; if (!p) return; const c = cached(p), g = seen[i], n = now(); if (!c && !g) return;
+  const w = c && n - c.got < 7200 ? c : null, code = g?.c ?? c.cur.c, cl = g?.cl ?? c.cur.cl, v = w ? w.live(n) : { c: code, cl, p: code >= 51 ? 1.2 : 0, T: g?.T ?? c.cur.T, w: 12, d: 250, g: 20, v: code === 45 || code === 48 ? 1 : 24, gs: 0 };
+  const H = heavens(w ?? { lat: p.lat, lon: p.lon, day: () => ({ rise: g?.rise ?? c.day(n).rise, set: g?.set ?? c.day(n).set, t: 0 }) }, n), e = skies.get(idOf(p))?.e ?? Object.assign(document.createElement('canvas'), { width: 724, height: 204, className: 'cs' });
+  sky.shot(v, H, { look: S.look, ground: S.ground, fx: 1, eco: false, lines: false, south: p.lat < 0 }, e); skies.set(idOf(p), { e, at: n }); hang();
+}
+function hang() { $('list').querySelectorAll('.go').forEach(b => { const p = S.places[+b.dataset.i], k = p && skies.get(idOf(p)); if (k && k.e.parentNode !== b) { b.prepend(k.e); void k.e.offsetWidth; k.e.classList.add('on'); } }); }
+const paint = () => { hang(); todo = S.places.map((p, i) => i).filter(i => { const k = skies.get(idOf(S.places[i])); return !k || now() - k.at > 300; }); };
 function openCities() { edit = false; $('q').value = ''; $('found').innerHTML = ''; cities(); openSheet($('cities')); if (S.places.length) glance(S.places).then(g => { seen = g; cities(); }).catch(() => {}); else setTimeout(() => $('q').focus(), 80); }
 function cities() {
   $('list').innerHTML = S.places.map((p, i) => { const g = seen[i], c = g ? null : cached(p), q = g ? { T: g.T, c: g.c, cl: g.cl, hi: g.hi, lo: g.lo } : c ? { T: c.cur.T, c: c.cur.c, cl: c.cur.cl, hi: c.day(now()).hi, lo: c.day(now()).lo } : null, rise = g?.rise ?? c?.day(now()).rise, set = g?.set ?? c?.day(now()).set, n = now(), el = rise ? (n > rise && n < set ? Math.sin(Math.PI * (n - rise) / (set - rise)) * 42 : Math.max(-20, -Math.min(Math.abs(n - rise), Math.abs(n - set)) / 260)) : -14, l = new Date((n + (g?.off ?? c?.off ?? 0)) * 1000), hh = l.getUTCHours(), mm = String(l.getUTCMinutes()).padStart(2, '0');
-    return '<div class="city"><button class="go" data-i="' + i + '" style="background:' + backdrop(el, q?.cl ?? 50) + '"><b>' + esc(p.name) + '</b><span class="t">' + (q ? deg(q.T) : '–') + '</span><span class="n">' + (p.me ? ARROW + 'My location' : g || c ? (S.units.h === 24 ? String(hh).padStart(2, '0') + ':' + mm : (hh % 12 || 12) + ':' + mm + (hh < 12 ? ' AM' : ' PM')) : esc(p.sub)) + '</span><span class="c">' + (q ? word(q.c) : '') + '</span><span class="m">' + (q ? 'H ' + deg(q.hi) + '  L ' + deg(q.lo) : '') + '</span></button>' + (edit ? '<div class="tl"><button class="ic" data-x="' + i + '" aria-label="Remove ' + esc(p.name) + '">' + I.x + '</button><button class="ic" data-u="' + i + '" aria-label="Move ' + esc(p.name) + ' up"' + (i ? '' : ' disabled') + '>' + I.up + '</button></div>' : '') + '</div>'; }).join('') + (S.places.length > 0 ? '<button class="wide-btn" id="editC" style="margin:4px 0 10px">' + (edit ? 'Finish editing' : 'Edit places') + '</button>' : ''); $('here').hidden = S.follow && !lost && mine() >= 0;
+    return '<div class="city"><button class="go" data-i="' + i + '" style="background:' + backdrop(el, q?.cl ?? 50) + '"><b>' + esc(p.name) + '</b><span class="t">' + (q ? deg(q.T) : '–') + '</span><span class="n">' + (p.me ? ARROW + 'My location' : g || c ? (S.units.h === 24 ? String(hh).padStart(2, '0') + ':' + mm : (hh % 12 || 12) + ':' + mm + (hh < 12 ? ' AM' : ' PM')) : esc(p.sub)) + '</span><span class="c">' + (q ? word(q.c) : '') + '</span><span class="m">' + (q ? 'H ' + deg(q.hi) + '  L ' + deg(q.lo) : '') + '</span></button>' + (edit ? '<div class="tl"><button class="ic" data-x="' + i + '" aria-label="Remove ' + esc(p.name) + '">' + I.x + '</button><button class="ic" data-u="' + i + '" aria-label="Move ' + esc(p.name) + ' up"' + (i ? '' : ' disabled') + '>' + I.up + '</button></div>' : '') + '</div>'; }).join('') + (S.places.length > 0 ? '<button class="wide-btn" id="editC" style="margin:4px 0 10px">' + (edit ? 'Finish editing' : 'Edit places') + '</button>' : ''); $('here').hidden = S.follow && !lost && mine() >= 0; paint();
 }
 $('list').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'editC') { edit = !edit; return cities(); } if (b.dataset.i) { closeSheet($('cities')); const i = +b.dataset.i; if (i !== S.at) choose(i, i > S.at ? 1 : -1); } if (b.dataset.x) { const i = +b.dataset.x, [p] = S.places.splice(i, 1); seen.splice(i, 1); forget(p); if (p.me) { S.follow = false; unfollow(); toast('Skylight has stopped following you. “Use my location” turns it back on.', 5200); } S.at = clamp(S.at > i ? S.at - 1 : S.at, 0, Math.max(0, S.places.length - 1)); save(); cities(); S.places.length ? refresh() : location.reload(); } if (b.dataset.u) { const i = +b.dataset.u, cur = place(); for (const a of [S.places, seen]) if (a.length > i) [a[i - 1], a[i]] = [a[i], a[i - 1]]; S.at = S.places.indexOf(cur); save(); cities(); if (W) dots(); } };
 { let n = 0, hits = [], tm; const run = async () => { const q = $('q').value.trim(), k = ++n; if (q.length < 2) { $('found').innerHTML = ''; return; } try { hits = await search(q); } catch { if (k === n) $('found').innerHTML = '<p class="sub" style="padding:8px 4px 16px">Search isn\'t answering. Check your connection.</p>'; return; } if (k !== n) return; $('found').innerHTML = hits.length ? hits.map((p, i) => '<button class="hit" data-i="' + i + '">' + esc(p.name) + '<span>' + esc(p.sub) + '</span></button>').join('') + '<div style="height:18px"></div>' : '<p class="sub" style="padding:8px 4px 16px">No place called “' + esc(q) + '”. Try the nearest town.</p>'; };
@@ -260,7 +270,7 @@ const seg = (k, o, v) => '<div class="seg" role="group">' + Object.entries(o).ma
 if (!('switch' in HTMLInputElement.prototype)) document.documentElement.classList.add('ownsw');
 function settings() {
   const u = S.units; $('setBody').innerHTML = '<h3 style="margin-top:6px">Location</h3>' + row('Always follow me', sw('follow', S.follow, 'Always follow me')) + '<h3>Look</h3><div class="looks">' + Object.entries(LOOKS).map(([k, n]) => '<button data-k="look" data-v="' + k + '" class="' + (S.look === k ? 'on' : '') + '" aria-pressed="' + (S.look === k) + '" style="background:' + SWATCH[k] + '">' + n + '</button>').join('') + '</div><h3>Scenery</h3>' + seg('ground', GROUNDS, S.ground)
-    + '<h3>Sky</h3>' + row('Rain and frost on the glass', '<input type="range" min="0" max="1" step=".05" value="' + S.fx + '" data-r="fx" aria-label="Rain on the glass">') + row('Card tint', '<input type="range" min="0" max="1" step=".05" value="' + S.glass + '" data-r="glass" aria-label="Card tint">') + row('Constellation lines', sw('lines', S.lines, 'Constellation lines')) + row('Movement', sw('motion', S.motion, 'Movement')) + row('Detail', seg('quality', { eco: 'Battery', auto: 'Auto', high: 'High' }, S.quality))
+    + '<h3>Sky</h3>' + row('Rain and frost on the glass', '<input type="range" min="0" max="1" step=".05" value="' + S.fx + '" data-r="fx" aria-label="Rain on the glass">') + row('Card tint', '<input type="range" min="0" max="1" step=".05" value="' + S.glass + '" data-r="glass" aria-label="Card tint">') + row('Constellation lines', sw('lines', S.lines, 'Constellation lines')) + row('Tilt the phone to look around', sw('tilt', S.tilt, 'Tilt the phone to look around')) + row('Movement', sw('motion', S.motion, 'Movement')) + row('Detail', seg('quality', { eco: 'Battery', auto: 'Auto', high: 'High' }, S.quality))
     + '<h3>Type</h3>' + row('Font', seg('font', { system: 'Plain', rounded: 'Round', serif: 'Serif', mono: 'Mono' }, S.font)) + row('Temperature', seg('weight', { 100: 'Hair', 200: 'Thin', 400: 'Medium', 700: 'Bold' }, S.weight))
     + '<h3>Units</h3>' + row('Temperature', seg('u.t', { c: '°C', f: '°F' }, u.t)) + row('Wind', seg('u.w', { 'km/h': 'km/h', mph: 'mph', 'm/s': 'm/s', kn: 'kn' }, u.w)) + row('Rain', seg('u.p', { mm: 'mm', in: 'in' }, u.p)) + row('Pressure', seg('u.pr', { hPa: 'hPa', kPa: 'kPa', inHg: 'inHg' }, u.pr)) + row('Distance', seg('u.d', { km: 'km', mi: 'mi' }, u.d)) + row('Clock', seg('u.h', { 12: '12-hour', 24: '24-hour' }, u.h))
     + '<h3>Forecast</h3>' + row('Days ahead', seg('days', { 7: '7', 10: '10', 14: '14' }, S.days)) + '<h3>Cards</h3><div id="cardrows">' + S.cards.map((c, i) => '<div class="cardrow' + (S.hidden.includes(c) ? ' off' : '') + '"><span>' + CARDS[c] + '</span><button class="ic" data-up="' + c + '" aria-label="Move ' + CARDS[c] + ' up"' + (i ? '' : ' disabled') + '>' + I.up + '</button><button class="ic" data-dn="' + c + '" aria-label="Move ' + CARDS[c] + ' down"' + (i < S.cards.length - 1 ? '' : ' disabled') + '>' + I.down + '</button>' + sw('card.' + c, !S.hidden.includes(c), 'Show ' + CARDS[c]) + '</div>').join('') + '</div><button class="wide-btn" id="resetB" style="margin-top:22px">Reset to the original look</button>';
@@ -278,7 +288,7 @@ $('setBody').addEventListener('click', e => {
 });
 $('setBody').addEventListener('change', e => {
   const b = e.target, s = b.dataset.s, on = b.checked; if (!s) return;
-  if (s === 'follow') { S.follow = on; if (on) { lost = ''; atMe = true; tries = 0; follow(); } else { unfollow(); sure = false; under(); } } else if (s === 'motion' || s === 'lines') S[s] = on; else { const c = s.slice(5); S.hidden = on ? S.hidden.filter(x => x !== c) : [...S.hidden, c]; b.closest('.cardrow').classList.toggle('off', !on); }
+  if (s === 'follow') { S.follow = on; if (on) { lost = ''; atMe = true; tries = 0; follow(); } else { unfollow(); sure = false; under(); } } else if (s === 'tilt') { S.tilt = on; if (on) feel(true).then(ok => { if (!ok) { S.tilt = false; save(); b.checked = false; toast('Skylight can\'t feel the phone move. Allow motion for it, and try again.', 5200); } }); } else if (s === 'motion' || s === 'lines') S[s] = on; else { const c = s.slice(5); S.hidden = on ? S.hidden.filter(x => x !== c) : [...S.hidden, c]; b.closest('.cardrow').classList.toggle('off', !on); }
   changed();
 });
 $('setBody').addEventListener('input', e => { const r = e.target.dataset.r; if (r) { S[r] = +e.target.value; save(); apply(); } });
@@ -289,7 +299,7 @@ const shut = () => { const m = $('mapbox'); if (!m.open) return; if (still()) re
 $('openMap').onclick = () => W && openMap(); $('mapbox').addEventListener('close', () => import('./map.js').then(m => m.close()));
 
 /* ---------- each frame ---------- */
-let last = 0, stale = true, lastT = 0, lastTint = '', lastCards = 0, y = 0, yy = -1, dir = 0, slim = false, HH = 800, page = [6, 14, 42], paged = '', floor = [6, 14, 42], floored = '', sun = null;
+let rolls = null, last = 0, stale = true, lastT = 0, lastTint = '', lastCards = 0, y = 0, yy = -1, dir = 0, slim = false, HH = 800, page = [6, 14, 42], paged = '', floor = [6, 14, 42], floored = '', sun = null;
 // The first screen is exactly as tall as the phone, whatever the phone says its height is
 const app = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches; let tall = 0;
 function screenful() {   // how tall the page really is: iOS can leave a status bar's height out of its own answer
@@ -299,11 +309,17 @@ function screenful() {   // how tall the page really is: iOS can leave a status 
 function fit() { const n = screenful(); if (n !== tall) { tall = n; if (n) document.documentElement.style.setProperty('--vh', n + 'px'); } HH = box.clientHeight || innerHeight; const p = $('place'), room = innerWidth - 40; p.style.fontSize = ''; const w = p.scrollWidth; if (w > room) p.style.fontSize = Math.max(20, 33 * room / w).toFixed(1) + 'px'; const r = document.documentElement.style; r.setProperty('--H', HH + 'px'); r.setProperty('--hero', $('hl').offsetTop + $('hl').offsetHeight + 'px'); }
 new ResizeObserver(fit).observe(document.body); fit(); addEventListener('scroll', () => { if (scrollY || scrollX) scrollTo(0, 0); }, { passive: true });
 box.addEventListener('scroll', () => { const n = box.scrollTop, d = n - y; y = n; dir = Math.sign(d) === Math.sign(dir) ? dir + d : d; const s = y < 60 ? false : dir > 26 ? true : dir < -34 ? false : slim; if (s !== slim) dockTo(s); }, { passive: true });
-const dockTo = s => { slim = s; $('dock').classList.toggle('slim', s); document.documentElement.classList.toggle('down', s); }; $('slimT').onclick = () => { dir = 0; dockTo(false); };
+const dockTo = s => { slim = s; slimAt = performance.now(); edgeAt = 0; $('dock').classList.toggle('slim', s); document.documentElement.classList.toggle('down', s); }; $('slimT').onclick = () => { dir = 0; dockTo(false); };
 function hero(s) {   // the title folds into the top as the cards come up
   const k = sst(0, 120, s), f = (id, o, tr) => { const e = $(id).style; e.opacity = o.toFixed(3); if (tr !== undefined) e.transform = tr; }, up = 'translate3d(0,' + (-s * .3).toFixed(1) + 'px,0)';
   $('place').style.transform = 'translate3d(0,' + (-5 * k).toFixed(1) + 'px,0) scale(' + (1 - .34 * k).toFixed(4) + ')'; f('asof', 1 - sst(0, 26, s)); f('temp', 1 - sst(22, 84, s), up + ' scale(' + (1 - .1 * k).toFixed(4) + ')'); f('cond', 1 - sst(8, 48, s), up); f('hl', 1 - sst(0, 28, s), up); f('mini', sst(72, 118, s), 'translate3d(0,' + (10 * (1 - sst(72, 118, s))).toFixed(1) + 'px,0)');
 }
+let edgeAt = 0, slimAt = -1e9, bob = [0, 0, 0]; const orbs = () => $('bubbles').querySelectorAll('.orb'), rest0 = new Float32Array(20);
+function edges(ms) {   // for the sky: the top edges of the glass, in screen heights from below
+  const all = yy < 2, moving = ms - slimAt < 900; if (ms - edgeAt > (moving ? 40 : 700)) { edgeAt = ms; const Hc = sky.cv.clientHeight || 1, put4 = (i, r, rad) => rest0.set(r && r.width ? [r.left / Hc, r.right / Hc, 1 - r.top / Hc, Math.min(rad, r.width / 2) / Hc] : [0, 0, 0, 0], i * 4); put4(0, $('dock').getBoundingClientRect(), slim ? 27 : 36); if (all) { orbs().forEach((e, i) => { const r = e.getBoundingClientRect(); put4(i + 1, { left: r.left, right: r.right, width: r.width, top: r.top - bob[i] }, 54); }); put4(4, $('alert').hidden ? null : $('alert').getBoundingClientRect(), 19); } }
+  const Hc = sky.cv.clientHeight || 1; sky.edges.set(rest0); for (let i = 1; i < 5; i++) { if (!all) sky.edges[i * 4 + 3] = 0; else if (i < 4) sky.edges[i * 4 + 2] -= bob[i - 1] / Hc; }
+}
+function float(ms) { if (yy > HH * .5) return; const o = orbs(); for (let i = 0; i < 3; i++) { const q = -2 + 2 * Math.cos(ms / [891, 1003, 812][i] + i * 2.1); bob[i] = q; if (o[i]) o[i].style.translate = '0 ' + q.toFixed(2) + 'px'; } }
 const near = (a, b, k) => a + (((b - a) % 360 + 540) % 360 - 180) * k;
 function frame(ms) { requestAnimationFrame(frame); if (document.hidden) { last = ms; return; } const dt = Math.min(.1, (ms - last) / 1000); last = ms; step(ms, dt); }
 function step(ms, dt) {
@@ -316,7 +332,7 @@ function step(ms, dt) {
     goal = t; reel.scrollLeft = X(t);
   } else if (live) { if (Math.abs(now() - t) > 20) seek(now()); }
   else { t = Math.abs(goal - t) < 25 ? goal : t + (goal - t) * (1 - Math.exp(-dt * 16)); if (!held && ms - rest > 170 && t === goal && Math.abs(t - now()) < 1500) home(); }
-  const v = live ? W.live(t) : W.at(t), H = heavens(W, t), d = W.day(t), n = deg(v.T).slice(0, -1); put('tempN', n); swap($('cond'), word(v.c)); swap($('hl'), 'High ' + deg(d.hi) + '   Low ' + deg(d.lo));
+  const v = live ? W.live(t) : W.at(t), H = heavens(W, t), d = W.day(t), n = deg(v.T).slice(0, -1); (rolls ??= new Roll($('tempN'))).to(n, dt, still() || opening); swap($('cond'), word(v.c)); swap($('hl'), 'High ' + deg(d.hi) + '   Low ' + deg(d.lo));
   const q = live ? say : moment(v, H); if (q !== story) { story = q; if (!auto?.play && Math.abs(goal - t) < 2400) swap($('story'), q); else $('story')._late = true; } if ($('story')._late && !auto && Math.abs(goal - t) < 600) { $('story')._late = false; swap($('story'), q); }
   const wd = live ? 'Now' : W.weekday(t, true) + ' ' + W.clock(Math.round(t / 900) * 900); put('mini', deg(v.T) + '  |  ' + word(v.c)); put('when', wd); put('whenC', word(v.c)); put('slimT', wd + (live ? ', ' + deg(v.T) : '')); $('back').classList.toggle('on', !live);
   if (Math.abs(t - lastT) > 900) { lastT = t; reel.setAttribute('aria-valuenow', Math.round((t - W.t0) / 3600)); reel.setAttribute('aria-valuetext', wd + ', ' + deg(v.T) + ', ' + word(v.c) + ', rain ' + Math.round(v.pop) + '%, wind ' + spd(v.w)); dirty = true; }
@@ -330,13 +346,22 @@ function step(ms, dt) {
   const speed = (t - t0) / 3600 / Math.max(.004, dt); if (yy < HH * .5) { bubbles.slosh(clamp(speed * -.012, -.35, .35)); if (!still() || dirty) bubbles.draw(still() ? 0 : dt, ms); }
   dialer.draw(auto || live ? (t - W.t0) / 3600 : reel.scrollLeft / PX, v, ms, live);
   const covered = document.querySelector('dialog[open]'); if (covered && !moving() && Math.floor(ms / 90) === Math.floor((ms - dt * 1000) / 90)) return;
-  sky.draw(v, { ...Hs, sun: sun.s, moon: sun.m, lst: sun.l, lat: sun.a }, { ...o, frost, quick: !!auto || t !== goal || intro < 1, play: !!auto?.play, south: W.lat < 0, sway: speed / 8 }); Sound.follow(v, H.sun.el < -6, ms); tone(dt);
+  if (!still()) float(ms); edges(ms); lean(dt); portrait();
+  sky.draw(v, { ...Hs, sun: sun.s, moon: sun.m, lst: sun.l, lat: sun.a }, { ...o, frost, quick: !!auto || t !== goal || intro < 1, play: !!auto?.play, south: W.lat < 0, sway: speed / 8, dry: opening || covered ? 1 : 0 }); Sound.follow(v, H.sun.el < -6, ms); tone(dt);
   const [mid, sh, cov, g] = sky.tint, bright = clamp((page[0] + page[1] + page[2] + floor[0] + floor[1] + floor[2]) / 1530), lum = Math.round(sst(.22, .72, bright) * 20) / 20, c = 'rgba(' + mid.map((x, i) => Math.round(Math.sqrt(mix(x, sh[i], cov * .7)) * 255 * mix(.52, .44, g) * (S.look === 'noir' ? .7 : 1))) + ',' + (.26 + S.glass * .46 + lum * .14).toFixed(2) + ')'; if (c !== lastTint) { const r = document.documentElement.style; r.setProperty('--card', lastTint = c); r.setProperty('--shade', lum); }   // the brighter the sky, the more the glass and the shade behind the words hold it back
 }
 // iOS lays a veil in the page's own colour over the status bar of a Home Screen app. So the page always has the colour of the sky up there, and the sky goes on round the Dynamic Island.
 // Safari draws its own flat strips there and behind its buttons: the sky runs into exactly those colours at both ends, so no edge can show.
-function tone(dt) { const k = opening ? 0 : 1 - Math.exp(-dt * 6); page = page.map((x, i) => mix(x, sky.top[i], k)); floor = floor.map((x, i) => mix(x, sky.low[i], k)); const dark = x => 'rgb(' + x.map((q, i) => Math.round(mix(Math.round(q), [4, 8, 22][i], app ? 0 : veil))) + ')', c = dark(page), f = dark(floor); if (c !== paged) { paged = c; document.documentElement.style.backgroundColor = c; themeC.content = c; } if (!app && f !== floored) $('foot').style.backgroundColor = floored = f; sky.ends = app ? null : [page.map(x => Math.round(x) / 255), floor.map(x => Math.round(x) / 255)]; }
+function tone(dt) { const k = opening ? 0 : 1 - Math.exp(-dt * 6); page = page.map((x, i) => mix(x, sky.top[i], k)); floor = floor.map((x, i) => mix(x, sky.low[i], k)); const dark = x => 'rgb(' + x.map((q, i) => Math.round(mix(Math.round(q), [4, 8, 22][i], veil))) + ')', c = dark(page), f = dark(floor); if (c !== paged) { paged = c; document.documentElement.style.backgroundColor = c; themeC.content = c; } if (!app && f !== floored) $('foot').style.backgroundColor = floored = f; sky.veil = app; sky.page = page.map(x => Math.round(x) / 255); sky.ends = app ? null : [page.map(x => Math.round(x) / 255), floor.map(x => Math.round(x) / 255)]; }
 const themeC = document.querySelector('meta[name=theme-color]');
+
+/* ---------- tilt ---------- */
+const tilt = { on: false, x: 0, y: 0, b: null, X: 0, Y: 0 };
+function feel(ask) {   // iOS asks the person once, and only after a touch
+  const D = window.DeviceOrientationEvent; if (!S.tilt || tilt.on || !D) return Promise.resolve(tilt.on); const start = () => { tilt.on = true; addEventListener('deviceorientation', e => { if (e.gamma === null) return; const g = clamp(e.gamma, -60, 60), b = clamp(e.beta, -20, 100); tilt.b = tilt.b === null ? b : tilt.b + (b - tilt.b) * .01; tilt.X = g / 45; tilt.Y = clamp((b - tilt.b) / 40, -1, 1); }); return true; };
+  return D.requestPermission ? (ask ? D.requestPermission().then(r => r === 'granted' && start()).catch(() => false) : Promise.resolve(false)) : Promise.resolve(start());
+}
+function lean(dt) { const k = 1 - Math.exp(-dt * 5), on = tilt.on && S.tilt && !still(); tilt.x += ((on ? tilt.X : 0) - tilt.x) * k; tilt.y += ((on ? tilt.Y : 0) - tilt.y) * k; sky.lean = [clamp(tilt.x * .28, -.3, .3), clamp(tilt.y * .22, -.2, .2)]; bubbles.level0 = -tilt.x * .75; }
 
 /* ---------- the opening ---------- */
 // index.html draws a sunrise before anything else. It stays until there is a sky and something to say, and then its light turns into the real sky while the words come into focus.
@@ -356,6 +381,7 @@ if (m) {   // opened from the kitten widget: it says where you are, and the addr
 }
 if (S.follow && mine() >= 0) S.at = mine();   // it always opens where you are
 if (S.places.length) { refresh(); opened.then(() => follow()); } else { $('welcome').hidden = false; navigator.permissions?.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') here(); }).catch(() => {}); }
+feel(); addEventListener('touchend', () => feel(true), { once: true, passive: true });
 requestAnimationFrame(q => { last = q; frame(q); });
 let left = 0; document.addEventListener('visibilitychange', () => {
   if (document.hidden) { left = Date.now(); return unfollow(); } dirty = true; const i = mine(), away = Date.now() - left > 600000; if (away && newer) return location.reload(); if (!S.places.length) return;

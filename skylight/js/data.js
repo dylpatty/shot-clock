@@ -8,7 +8,7 @@ const CANADA = /Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Monc
 const US = region === 'US' && !CANADA, h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 !== false;
 export const CARDS = { next: 'Next hours', days: 'Daily forecast', map: 'Radar', best: 'Best time to', air: 'Air quality', sun: 'Sun', moon: 'Moon', normal: 'Averages', wear: 'What to wear', humidity: 'Humidity', uv: 'UV index', visibility: 'Visibility', pressure: 'Pressure' };
 const DEFAULTS = {
-  places: [], at: 0, follow: true, look: 'natural', ground: 'hills', font: 'system', weight: 200, fx: 1, glass: .5, quality: 'auto', motion: true, lines: false, days: 10, activity: 'run',
+  places: [], at: 0, follow: true, tilt: false, look: 'natural', ground: 'hills', font: 'system', weight: 200, fx: 1, glass: .5, quality: 'auto', motion: true, lines: false, days: 10, activity: 'run',
   units: { t: US ? 'f' : 'c', w: US || region === 'GB' ? 'mph' : 'km/h', p: US ? 'in' : 'mm', pr: US ? 'inHg' : 'hPa', d: US || region === 'GB' ? 'mi' : 'km', h: h12 ? 12 : 24 },
   cards: Object.keys(CARDS), hidden: [],
 };
