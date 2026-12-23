@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skylight</title>
+<meta name="description" content="A weather app where the sky is the interface.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1738">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Skylight">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div class="mini" id="mini" aria-hidden="true"><b id="mT"></b><span id="mC"></span></div>
+<nav class="tools" aria-label="Skylight">
+  <button id="openMap" aria-label="Maps and radar"><svg viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8zM9 4.5v12.7M15 6.8v12.7"/></svg></button>
+  <button id="openCities" aria-label="Your places"><svg viewBox="0 0 24 24"><path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12M3.8 6.5h.01M3.8 12h.01M3.8 17.5h.01"/></svg></button>
+  <button id="openSettings" aria-label="Customize"><svg viewBox="0 0 24 24"><path d="M4 7.5h9M18.5 7.5H20M4 16.5h1.5M11 16.5h9"/><circle cx="15.7" cy="7.5" r="2.6"/><circle cx="8.3" cy="16.5" r="2.6"/></svg></button>
+</nav>
+
+<main id="main" hidden>
+  <header class="hero" id="hero">
+    <h1 class="place" id="place"></h1>
+    <p class="asof" id="asof"></p>
+    <p class="temp" id="temp">–</p>
+    <p class="cond" id="cond"></p>
+    <p class="hl" id="hl"></p>
+    <div class="low"><button class="alert" id="alert" hidden></button><p class="story" id="story"></p><div class="dots" id="dots" aria-hidden="true"></div></div>
+  </header>
+  <section class="grid" id="grid" aria-label="Details"></section>
+  <footer>
+    <button class="wide-btn" id="custom2">Customize Skylight</button>
+    <p>Weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Radar by <a href="https://www.rainviewer.com/">RainViewer</a>. Alerts by <a href="https://weather.gc.ca/">Environment Canada</a> and the <a href="https://www.weather.gov/">US National Weather Service</a>. Skylight can't send notifications, so keep your phone's own severe weather alerts on.</p>
+  </footer>
+</main>
+
+<nav id="dock" aria-label="Time" hidden>
+  <div id="reel" tabindex="0" role="slider" aria-label="Time of the forecast" aria-valuemin="0" aria-valuemax="240" aria-valuenow="0"></div>
+  <div id="head"></div><div id="dot"></div><div id="when"></div>
+  <button class="round" id="play" aria-label="Play the forecast"><svg viewBox="0 0 20 20"><path id="playI" d="M5 2.6v14.8L17.4 10z"/></svg></button>
+  <button class="round" id="sound" aria-label="Hear the weather" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5z" fill="currentColor"/><path class="waves" d="M15.3 9.2a4 4 0 0 1 0 5.6M17.8 6.7a7.5 7.5 0 0 1 0 10.6"/><path class="mute" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button>
+  <button class="round" id="back">Now</button>
+</nav>
+
+<section id="welcome" hidden>
+  <h1>Skylight</h1>
+  <p>A weather app where the sky is the interface.</p>
+  <button class="solid" id="useHere">Use my location</button>
+  <button class="wide-btn" id="useSearch">Search for a city</button>
+</section>
+
+<dialog id="cities" class="sheet" aria-labelledby="citiesH">
+  <header><h2 id="citiesH">Places</h2><button class="done" data-close>Done</button></header>
+  <label class="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" placeholder="Search for a city" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search for a city"></label>
+  <div id="found" role="status"></div>
+  <div id="list"></div>
+  <button class="wide-btn" id="here">Use my location</button>
+</dialog>
+
+<dialog id="settings" class="sheet" aria-labelledby="setH">
+  <header><h2 id="setH">Customize</h2><button class="done" data-close>Done</button></header>
+  <div id="setBody"></div>
+</dialog>
+
+<dialog id="detail" class="sheet" aria-labelledby="deH">
+  <header><h2 id="deH"></h2><button class="done" data-close>Done</button></header>
+  <div class="chips scroll" id="deDays" role="group" aria-label="Day"></div>
+  <p class="big" id="deV"></p><p class="sub" id="deS"></p>
+  <svg id="deC" role="img" aria-label="Chart through the day"></svg>
+  <div class="chips scroll" id="deM" role="group" aria-label="What the chart shows"></div>
+  <p class="text" id="deT"></p>
+</dialog>
+
+<dialog id="warn" class="sheet" aria-labelledby="waH">
+  <header><h2 id="waH">Alerts</h2><button class="done" data-close>Done</button></header>
+  <div id="waB"></div>
+</dialog>
+
+<dialog id="mapbox" aria-label="Weather map">
+  <div id="map"></div><canvas id="stream" aria-hidden="true"></canvas>
+  <button class="done glassy" data-close>Done</button>
+  <div class="legend glassy" id="legend"></div>
+  <div class="mapdock">
+    <div class="chips" id="layers" role="group" aria-label="Map layer"></div>
+    <div class="mapbar"><button id="mPlay" aria-label="Play"><svg viewBox="0 0 20 20"><path id="mPlayI" d="M5 2.6v14.8L17.4 10z"/></svg></button><input id="mTime" type="range" min="0" max="12" value="12" aria-label="Map time"><output id="mWhen" for="mTime"></output></div>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
