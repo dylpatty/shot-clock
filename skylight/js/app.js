@@ -246,6 +246,6 @@ if (m) {   // opened from the kitten widget: it says where you are, and the addr
 if (S.places.length) refresh(); else $('welcome').hidden = false;
 requestAnimationFrame(q => { last = q; frame(q); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && W) { if (now() - W.got > 600) refresh(true); dirty = true; } }); setInterval(() => { if (!document.hidden && W && now() - W.got > 900) refresh(true); }, 60000);
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (W) { seek(t); tiles(); dirty = true; if ($('detail').open) drawDetail(); } }, 120); }); addEventListener('online', () => refresh(true));
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (W) { seek(t); tiles(); dirty = true; if ($('detail').open) drawDetail(); } }, 120); }); addEventListener('online', () => refresh(true)); addEventListener('hashchange', () => { if (location.hash.length > 4) location.reload(); });   // opened again from the widget
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 window.skylight = { at: q => { stop(); live = false; seek(q); sky.L = null; intro = 1; dirty = true; }, now: () => W && now(), w: () => W, step, sky };
