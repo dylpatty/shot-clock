@@ -8,7 +8,7 @@ const CANADA = /Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Monc
 const US = region === 'US' && !CANADA, h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 !== false;
 export const CARDS = { next: 'Next hours', days: 'Daily forecast', map: 'Radar', best: 'Best time to', air: 'Air quality', sun: 'Sun', moon: 'Moon', normal: 'Averages', wear: 'What to wear', humidity: 'Humidity', uv: 'UV index', visibility: 'Visibility', pressure: 'Pressure' };
 const DEFAULTS = {
-  places: [], at: 0, look: 'natural', ground: 'hills', font: 'system', weight: 200, fx: 1, glass: .5, quality: 'auto', motion: true, lines: false, days: 10, activity: 'run',
+  places: [], at: 0, follow: true, look: 'natural', ground: 'hills', font: 'system', weight: 200, fx: 1, glass: .5, quality: 'auto', motion: true, lines: false, days: 10, activity: 'run',
   units: { t: US ? 'f' : 'c', w: US || region === 'GB' ? 'mph' : 'km/h', p: US ? 'in' : 'mm', pr: US ? 'inHg' : 'hPa', d: US || region === 'GB' ? 'mi' : 'km', h: h12 ? 12 : 24 },
   cards: Object.keys(CARDS), hidden: [],
 };
@@ -19,7 +19,7 @@ export const S = { ...DEFAULTS, ...kept, units: { ...DEFAULTS.units, ...kept.uni
 S.cards = [...S.cards.filter(c => CARDS[c]), ...Object.keys(CARDS).filter(c => !S.cards.includes(c))];
 export const setUnits = f => Object.assign(S.units, f ? { t: 'f', w: 'mph', p: 'in', pr: 'inHg', d: 'mi' } : { t: 'c', w: 'km/h', p: 'mm', pr: 'hPa', d: 'km' });
 export const save = () => write(KEY, S);
-export const reset = () => { const { places, at } = S; Object.assign(S, structuredClone(DEFAULTS), { places, at }); save(); };
+export const reset = () => { const { places, at, follow } = S; Object.assign(S, structuredClone(DEFAULTS), { places, at, follow }); save(); };
 
 /* ---------- small maths ---------- */
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
@@ -104,7 +104,7 @@ export const cached = p => { const r = read(cacheKey(p), null); try { return r &
 export async function load(p, later) {
   const w = where(p), old = read(cacheKey(p), {}), side = [
     get('https://air-quality-api.open-meteo.com/v1/air-quality?' + w + '&current=us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide&hourly=us_aqi&past_days=1&forecast_days=5&timezone=auto&timeformat=unixtime').then(a => ({ a })), alerts(p).then(q => (q ? { w: q } : {})),
-  ];
+  ]; for (const q of side) q.catch(() => {});
   const f = await get('https://api.open-meteo.com/v1/forecast?' + w + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl&minutely_15=precipitation,snowfall&forecast_minutely_15=24&hourly=' + HOURLY + '&daily=' + DAILY + '&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=15');
   if (!f?.hourly?.time?.length || !f.current || !f.daily) throw new Error('The forecast came in another shape');
   const raw = { at: now(), f, a: old.a ?? null, w: (old.w || []).filter(a => !a.end || Date.parse(a.end) / 1000 > now()) }; write(cacheKey(p), raw);
@@ -115,12 +115,13 @@ export const forget = p => { try { localStorage.removeItem(cacheKey(p)); } catch
 
 // The usual high and low, and the extremes, of each day of the year: from the last 10 years. Asked for once a season.
 export async function normals(p) {
-  const k = 'skylight.n1.' + idOf(p), had = read(k, null); if (had && now() - had.at < 60 * 86400) return had;
+  p = { lat: Math.round(p.lat * 10) / 10, lon: Math.round(p.lon * 10) / 10 }; const k = 'skylight.n1.' + idOf(p), had = read(k, null);   // one answer for each tenth of a degree: a drive doesn't ask again at every turn if (had && now() - had.at < 60 * 86400) return had;
   const y = new Date(now() * 1000).getUTCFullYear(), r = await get('https://archive-api.open-meteo.com/v1/archive?' + where(p) + '&start_date=' + (y - 10) + '-01-01&end_date=' + (y - 1) + '-12-31&daily=temperature_2m_max,temperature_2m_min&timezone=auto', 25000), hi = Array.from({ length: 366 }, () => []), lo = Array.from({ length: 366 }, () => []);
   r.daily.time.forEach((d, i) => { const n = doy(d), a = r.daily.temperature_2m_max[i], b = r.daily.temperature_2m_min[i]; if (a != null) hi[n].push(a); if (b != null) lo[n].push(b); });
   const near = (a, i, w, f) => { const v = []; for (let j = -w; j <= w; j++) v.push(...a[(i + j + 366) % 366]); return Math.round(f(v) * 10) / 10; }, avg = v => v.reduce((x, z) => x + z, 0) / v.length;
-  const out = { at: now(), hi: hi.map((_, i) => near(hi, i, 7, avg)), lo: lo.map((_, i) => near(lo, i, 7, avg)), top: hi.map((_, i) => near(hi, i, 1, v => Math.max(...v))), low: lo.map((_, i) => near(lo, i, 1, v => Math.min(...v))) }; write(k, out); return out;
+  const out = { at: now(), hi: hi.map((_, i) => near(hi, i, 7, avg)), lo: lo.map((_, i) => near(lo, i, 7, avg)), top: hi.map((_, i) => near(hi, i, 1, v => Math.max(...v))), low: lo.map((_, i) => near(lo, i, 1, v => Math.min(...v))) }; write(k, out); tidy('skylight.n1.', 12); return out;
 }
+const tidy = (head, most) => { try { const l = Object.keys(localStorage).filter(k => k.startsWith(head)).map(k => [read(k, {}).at || 0, k]).sort((a, b) => b[0] - a[0]); for (const [, k] of l.slice(most)) localStorage.removeItem(k); } catch { /* nothing kept */ } };
 export const doy = s => { const [, m, d] = s.split('-').map(Number); return [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335][m - 1] + d - 1; };
 
 /* ---------- places ---------- */
@@ -130,8 +131,24 @@ export async function search(q) {
   if (hint) { const m = r.filter(x => [x.admin1, x.country, x.country_code].some(s => (s || '').toLowerCase().startsWith(hint))); if (m.length) r = m; }
   return r.slice(0, 8).map(x => ({ name: x.name, sub: [x.admin1 !== x.name && x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude }));
 }
-export const locate = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(g => ok({ lat: +g.coords.latitude.toFixed(2), lon: +g.coords.longitude.toFixed(2) }), no, { maximumAge: 6e5, timeout: 12000 }) : no(new Error('none')));
-export const nameOf = async p => { try { const r = await get('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&' + where(p), 6000); return { name: r.city || r.locality || 'My location', sub: r.principalSubdivision || r.countryName || '' }; } catch { return { name: 'My location', sub: '' }; } };
+export const far = (a, b) => { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371; };   // km
+// The phone's own position, for as long as the app is open. It is rounded to about a kilometre before anything else sees it.
+export function watch(ok, no) {
+  if (!navigator.geolocation) { no({ code: 2 }); return () => {}; }
+  const id = navigator.geolocation.watchPosition(g => ok({ lat: +g.coords.latitude.toFixed(2), lon: +g.coords.longitude.toFixed(2), km: (g.coords.accuracy || 0) / 1000 }), no, { enableHighAccuracy: false, maximumAge: 30000 });
+  return () => navigator.geolocation.clearWatch(id);
+}
+// What that spot is called: the city, or outside of one the town, then the county or region. Two services, and the names it has had before.
+const NK = 'skylight.names.v1', neat = s => String(s || '').replace(/^\(Old\)\s*/i, '').replace(/^Old Toronto$/, 'Toronto').replace(/^(?:Regional Municipality|Region) of (.+)$/, '$1 Region').replace(/^(?:City|Town|Township|Municipality) of (.+)$/, '$1').trim();
+const NAMERS = [
+  async p => { const r = await get('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&' + where(p), 5000), area = (r.localityInfo?.administrative || []).filter(a => a.adminLevel > 4).sort((a, b) => b.adminLevel - a.adminLevel)[0]?.name; return [r.city || r.locality || area || r.principalSubdivision, r.principalSubdivision || r.countryName]; },
+  async p => { const r = await get('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=' + p.lat.toFixed(2) + '&lon=' + p.lon.toFixed(2), 6000), a = r.address || {}; return [a.city || a.town || a.village || a.municipality || a.township || a.county || a.state_district || a.state, a.state || a.country]; },
+];
+export async function nameOf(p) {
+  const kept = read(NK, {}), k = idOf(p); if (kept[k]) return kept[k];
+  for (const f of NAMERS) try { const [a, b] = await f(p), name = neat(a); if (name) { const n = { name, sub: b && b !== name ? b : '' }, l = Object.entries(kept).slice(-79); write(NK, { ...Object.fromEntries(l), [k]: n }); return n; } } catch { /* ask the next one */ }
+  return { name: 'My location', sub: '' };
+}
 export async function glance(list) {   // the city list: now, high and low of all places in one request
   const r = await get('https://api.open-meteo.com/v1/forecast?latitude=' + list.map(p => p.lat.toFixed(2)) + '&longitude=' + list.map(p => p.lon.toFixed(2)) + '&current=temperature_2m,weather_code,cloud_cover,is_day&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=1');
   return (Array.isArray(r) ? r : [r]).map(x => ({ T: x.current.temperature_2m, c: x.current.weather_code, cl: x.current.cloud_cover, hi: x.daily.temperature_2m_max[0], lo: x.daily.temperature_2m_min[0], rise: x.daily.sunrise[0], set: x.daily.sunset[0], off: x.utc_offset_seconds }));
