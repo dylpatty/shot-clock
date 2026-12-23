@@ -6,9 +6,9 @@
 const KEY = 'skylight.settings.v1', region = (navigator.language || 'en-CA').split('-')[1] || '';
 const CANADA = /Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Moncton|Whitehorse|Iqaluit|Yellowknife/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');   // a phone set to US English in Canada still wants metric
 const US = region === 'US' && !CANADA, h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 !== false;
-export const CARDS = { next: 'Next hours', days: 'Daily forecast', map: 'Radar', best: 'Best time to', air: 'Air quality', sun: 'Sun', wind: 'Wind', moon: 'Moon', normal: 'Averages', wear: 'What to wear', rain: 'Rain and snow', feels: 'Feels like', humidity: 'Humidity', uv: 'UV index', visibility: 'Visibility', pressure: 'Pressure' };
+export const CARDS = { next: 'Next hours', days: 'Daily forecast', map: 'Radar', best: 'Best time to', air: 'Air quality', sun: 'Sun', moon: 'Moon', normal: 'Averages', wear: 'What to wear', humidity: 'Humidity', uv: 'UV index', visibility: 'Visibility', pressure: 'Pressure' };
 const DEFAULTS = {
-  places: [], at: 0, look: 'natural', ground: 'hills', font: 'system', weight: 200, fx: 1, glass: .5, quality: 'auto', motion: true, days: 10, activity: 'run',
+  places: [], at: 0, look: 'natural', ground: 'hills', font: 'system', weight: 200, fx: 1, glass: .5, quality: 'auto', motion: true, lines: false, days: 10, activity: 'run',
   units: { t: US ? 'f' : 'c', w: US || region === 'GB' ? 'mph' : 'km/h', p: US ? 'in' : 'mm', pr: US ? 'inHg' : 'hPa', d: US || region === 'GB' ? 'mi' : 'km', h: h12 ? 12 : 24 },
   cards: Object.keys(CARDS), hidden: [],
 };
@@ -57,7 +57,7 @@ const where = p => 'latitude=' + p.lat.toFixed(2) + '&longitude=' + p.lon.toFixe
 export class Weather {
   constructor(place, raw) {
     this.place = place; this.raw = raw; const f = raw.f, h = f.hourly;
-    this.lat = f.latitude; this.tz = f.timezone || 'UTC'; this.off = f.utc_offset_seconds || 0; this.t0 = h.time[0]; this.got = raw.at; this.offs = new Map();
+    this.lat = f.latitude; this.lon = f.longitude ?? place.lon; this.tz = f.timezone || 'UTC'; this.off = f.utc_offset_seconds || 0; this.t0 = h.time[0]; this.got = raw.at; this.offs = new Map();
     // Forecast days that the service has not filled to the end are left out
     let n = h.time.length; while (n > 30 && h.temperature_2m[n - 1] == null) n--;
     this.n = n; this.t1 = this.t0 + (n - 1) * 3600; this.h = {};
@@ -145,7 +145,7 @@ export function heavens(w, t) {
   const [ra, dec] = eq(ls, 0), H = (t - noon) / 240 * R, M = 134.963 + 13.064993 * n, F = 93.272 + 13.22935 * n, D = 297.85 + 12.190749 * n;
   const lm = 218.316 + 13.176396 * n + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + .658 * sin(2 * D) - .186 * sin(g), [mra, mdec] = eq(lm, 5.128 * sin(F)), f = w.lat * R;
   const pos = (h, d) => ({ el: Math.asin(clamp(Math.sin(f) * Math.sin(d) + Math.cos(f) * Math.cos(d) * Math.cos(h), -1, 1)) / R, az: Math.atan2(Math.sin(h), Math.cos(h) * Math.sin(f) - Math.tan(d) * Math.cos(f)) / R });
-  const ph = ((lm - ls) % 360 + 360) % 360; return { sun: pos(H, dec), moon: pos(H + ra - mra, mdec), ph, lit: (1 - Math.cos(ph * R)) / 2 };
+  const ph = ((lm - ls) % 360 + 360) % 360; return { sun: pos(H, dec), moon: pos(H + ra - mra, mdec), ph, lit: (1 - Math.cos(ph * R)) / 2, lat: w.lat, lst: ((280.46061837 + 360.98564736629 * n + w.lon) % 360 + 360) % 360 };   // lst: how far the stars have turned
 }
 export const crossings = (f, a, b) => { const out = []; let p = f(a); for (let x = a + 600; x <= b; x += 600) { const q = f(x); if (p < 0 !== q < 0) out.push({ t: x - 600 * q / (q - p), up: q > 0 }); p = q; } return out; };
 export const moonName = p => p < 7 || p > 353 ? 'New moon' : p < 83 ? 'Waxing crescent' : p < 97 ? 'First quarter' : p < 173 ? 'Waxing gibbous' : p < 187 ? 'Full moon' : p < 263 ? 'Waning gibbous' : p < 277 ? 'Last quarter' : 'Waning crescent';

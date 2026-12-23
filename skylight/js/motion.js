@@ -1,0 +1,35 @@
+/* Skylight: movement. One small spring engine drives the sheets, the time dial and every press, so nothing starts or stops with a jerk
+   and any movement can be caught and turned round half way, as on the phone itself. */
+export const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const awake = new Set();
+/* response: seconds for one swing. damping: 1 stops without passing the mark, less than 1 passes it a little. */
+export class Spring {
+  constructor(x = 0, on = null, response = .42, damping = .86) { this.x = this.to = x; this.v = 0; this.on = on; this.r = response; this.z = damping; this.end = null; }
+  set(x) { this.x = this.to = x; this.v = 0; awake.delete(this); this.on?.(x); return this; }
+  go(to, v = this.v, end = null) { this.to = to; this.v = v; this.end = end; if (reduced) { this.set(to); end?.(); } else awake.add(this); return this; }
+  step(dt) { const w = 6.2832 / this.r, n = Math.max(1, Math.ceil(dt / .006)), h = dt / n; for (let i = 0; i < n; i++) { this.v += (-w * w * (this.x - this.to) - 2 * this.z * w * this.v) * h; this.x += this.v * h; } if (Math.abs(this.x - this.to) < 4e-4 && Math.abs(this.v) < 4e-3) { this.x = this.to; this.v = 0; awake.delete(this); this.on?.(this.x); const e = this.end; this.end = null; e?.(); } else this.on?.(this.x); }
+}
+export const tick = dt => { for (const s of [...awake]) s.step(dt); };
+export const moving = () => awake.size > 0;
+
+/* The sheets: they rise on a spring, follow the finger down, and the screen behind steps back a little */
+const ui = document.getElementById('ui'), P = new Map();
+function lay(d, p) { d.style.transform = 'translate3d(0,' + (p * 100).toFixed(3) + '%,0)'; const k = Math.max(0, Math.min(1, 1 - p)); d.style.setProperty('--p', k.toFixed(3)); if (d.classList.contains('sheet')) { ui.style.transform = k > .001 ? 'scale(' + (1 - .055 * k).toFixed(4) + ')' : ''; ui.style.opacity = (1 - .35 * k).toFixed(3); } }
+export function openSheet(d) { if (d.open && !P.get(d)?.leaving) return; const s = P.get(d) ?? new Spring(1, p => lay(d, p), .46, .88); P.set(d, s); s.leaving = false; if (!d.open) { s.set(1); d.showModal(); d.scrollTop = 0; } s.go(0); }
+export function closeSheet(d, v = 0) { const s = P.get(d); if (!d.open) return; if (!s) return d.close(); s.leaving = true; s.r = .4; s.z = 1; s.go(1.02, Math.max(v, s.v), () => { if (s.leaving) { d.close(); lay(d, 1); ui.style.transform = ui.style.opacity = ''; } s.r = .46; s.z = .88; }); if (reduced) d.close(); }
+export function sheet(d) {
+  d.addEventListener('cancel', e => { e.preventDefault(); closeSheet(d); });
+  d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right) closeSheet(d); } if (e.target.closest('[data-close]')) closeSheet(d); });
+  let a = null; const s = () => P.get(d);
+  d.addEventListener('touchstart', e => { a = e.touches.length === 1 && !e.target.closest('input,[data-drag],.scroll') ? { y: e.touches[0].clientY, x: e.touches[0].clientX, on: false, h: d.offsetHeight, p: s()?.x ?? 0, l: [] } : null; }, { passive: true });
+  d.addEventListener('touchmove', e => {
+    if (!a) return; const y = e.touches[0].clientY - a.y, x = Math.abs(e.touches[0].clientX - a.x); if (!a.on) { if (y < 0 || d.scrollTop > 0 || x > Math.abs(y)) { if (Math.abs(y) > 8 || x > 8) a = null; return; } if (y < 3) return; a.on = true; a.y += y; s()?.set(a.p); return void e.preventDefault(); }
+    e.preventDefault(); a.l.push([e.timeStamp, y]); if (a.l.length > 5) a.l.shift(); s()?.set(y > 0 ? y / a.h : -.03 * (1 - Math.exp(y / 90)));
+  }, { passive: false });
+  const up = () => { if (!a?.on) return void (a = null); const l = a.l, q = l.length > 1 ? (l.at(-1)[1] - l[0][1]) / Math.max(8, l.at(-1)[0] - l[0][0]) : 0, p = s().x, v = q * 1000 / a.h; a = null; q > .45 || (p > .3 && q > -.2) ? closeSheet(d, v) : s().go(0, v); };
+  d.addEventListener('touchend', up); d.addEventListener('touchcancel', up);
+}
+
+/* Words that change fade through each other */
+export function swap(e, s) { if (e._s === s) return; const first = e._s === undefined; e._s = s; if (first || reduced || document.hidden) { e.textContent = s; return; } e._a?.cancel(); const a = e._a = e.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(5px)' }], { duration: 170, easing: 'ease-in', fill: 'forwards' }); a.onfinish = () => { e.textContent = e._s; a.cancel(); e._a = e.animate([{ opacity: 0, filter: 'blur(5px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, easing: 'ease-out' }); }; }
+document.addEventListener('touchstart', () => {}, { passive: true });   // lets a press show on an iPhone

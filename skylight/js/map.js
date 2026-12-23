@@ -17,14 +17,23 @@ const LAYERS = {
 const val = x => (typeof x === 'function' ? x() : x);
 const script = () => ready ??= new Promise((ok, no) => { const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: CDN + '.css', crossOrigin: 'anonymous', integrity: 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK' }), s = Object.assign(document.createElement('script'), { src: CDN + '.js', crossOrigin: 'anonymous', integrity: 'sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL' }); s.onload = ok; s.onerror = () => { ready = null; no(new Error('no map library')); }; document.head.append(l, s); });
 
+// The base map (OpenFreeMap: free, no key) in Skylight's own night blue
+const STYLE = 'https://tiles.openfreemap.org/styles/dark';
+function tint(M) { const set = (l, k, v) => { try { M.setPaintProperty(l.id, k, v); } catch { /* a layer without that property */ } }; for (const l of M.getStyle().layers) { const w = /water/.test(l.id); if (l.type === 'background') set(l, 'background-color', '#1a2752'); else if (l.type === 'fill') set(l, 'fill-color', w ? '#0a1230' : /building/.test(l.id) ? '#22315f' : '#1e2c5a'); else if (l.type === 'line') set(l, 'line-color', w ? '#0a1230' : /bound/.test(l.id) ? '#6f82bd' : '#2e3e76'); else if (l.type === 'symbol') { set(l, 'text-color', '#dfe7fb'); set(l, 'text-halo-color', '#0c1534'); } } }
+// A picture of the map for the radar card: drawn once, then the map is let go
+const kept = new Map(); export async function still(p, w, h) {
+  const k = [p.lat, p.lon, w, h].join(); if (kept.has(k)) return kept.get(k); await script(); const e = document.createElement('div'); e.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:' + w + 'px;height:' + h + 'px'; document.body.append(e);
+  const m = new maplibregl.Map({ container: e, style: STYLE, center: [p.lon, p.lat], zoom: 5, interactive: false, attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(3, devicePixelRatio || 1), canvasContextAttributes: { preserveDrawingBuffer: true } });
+  try { await new Promise((ok, no) => { m.once('load', () => { tint(m); for (const l of m.getStyle().layers) if (l.type === 'symbol' && !/^place_(city|town)/.test(l.id)) m.setLayoutProperty(l.id, 'visibility', 'none'); m.once('idle', ok); }); setTimeout(() => no(new Error('the map took too long')), 20000); }); const u = m.getCanvas().toDataURL('image/jpeg', .9); kept.set(k, u); return u; } finally { m.remove(); e.remove(); }
+}
+
 export async function open(w, places, here) {
   W = w; await script(); const c = [here.lon, here.lat]; chips(); legend();
   if (!M) {
-    M = new maplibregl.Map({ container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json', center: c, zoom: 5.6, minZoom: 2.5, maxZoom: 11, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: true });
+    M = new maplibregl.Map({ container: 'map', style: STYLE, center: c, zoom: 5.6, minZoom: 2.5, maxZoom: 11, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: true });
     M.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '<a href="https://www.rainviewer.com/">RainViewer</a>, <a href="https://open-meteo.com/">Open-Meteo</a>' }), 'bottom-right'); M.touchZoomRotate.disableRotation(); M.keyboard.disableRotation();
     M.on('error', e => console.warn('Skylight map:', e.error?.message)); await new Promise((ok, no) => { M.once('load', ok); setTimeout(() => no(new Error('the map took too long')), 20000); }).catch(e => { M.remove(); M = null; throw e; });
-    // The base map in Skylight's own night blue
-    for (const l of M.getStyle().layers) try { if (l.type === 'background') M.setPaintProperty(l.id, 'background-color', '#16224a'); else if (l.type === 'fill' && /water|ocean/.test(l.id)) M.setPaintProperty(l.id, 'fill-color', '#0a1230'); else if (l.type === 'fill' && !/building/.test(l.id)) M.setPaintProperty(l.id, 'fill-color', '#18264f'); else if (l.type === 'symbol') { M.setPaintProperty(l.id, 'text-color', '#dfe7fb'); M.setPaintProperty(l.id, 'text-halo-color', '#0c1534'); } else if (l.type === 'line' && /bound|admin/.test(l.id)) M.setPaintProperty(l.id, 'line-color', '#6f82bd'); } catch { /* a layer without that property */ }
+    tint(M);
     M.on('moveend', () => { if (layer !== 'radar') ask(); }); M.on('move', () => { if (raf) clear(); });
   } else { M.resize(); M.jumpTo({ center: c, zoom: 5.6 }); }
   mark(places); await pick(layer);
