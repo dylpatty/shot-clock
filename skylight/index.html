@@ -26,8 +26,8 @@ html{background:#060e2a;height:100%;overflow:hidden}body{margin:0}
 #open b:nth-child(1){top:11px;width:112px;margin-left:-56px;opacity:.85}#open b:nth-child(2){top:24px;width:80px;margin-left:-40px;opacity:.6;animation-delay:-.5s}#open b:nth-child(3){top:37px;width:52px;margin-left:-26px;opacity:.4;animation-delay:-1s}#open b:nth-child(4){top:50px;width:28px;margin-left:-14px;opacity:.24;animation-delay:-1.5s}
 @keyframes dawn{to{transform:translateY(-36px)}}@keyframes glow{to{opacity:1}}@keyframes swell{to{transform:scaleX(.84)}}
 /* and then the light floods up, and the real sky is there */
-.lit #open .air{animation:fade .8s ease-out forwards}.lit #open .up{animation:flood 1s cubic-bezier(.3,0,.2,1) forwards}.lit #open .u2{animation:rise0 .95s cubic-bezier(.35,0,.15,1) forwards}.lit #open .sea{animation:sink .6s cubic-bezier(.4,0,.6,1) forwards}
-@keyframes fade{35%{opacity:.9}to{opacity:0}}@keyframes flood{to{opacity:0;transform:translateY(-150px) scale(2.4)}}@keyframes rise0{22%{opacity:.95}58%{opacity:0}to{opacity:0;transform:translateY(-150px) scale(1.7)}}@keyframes sink{to{opacity:0;transform:translateY(46px)}}.lit #open b{animation:fade .3s ease-out forwards}
+.lit #open .air{animation:fade .8s ease-out forwards}.lit #open .up{animation:flood 1s cubic-bezier(.3,0,.2,1) forwards}.lit #open .u2{animation:rise0 .95s cubic-bezier(.35,0,.15,1) forwards}.lit #open .sea{animation:fade .8s ease-out forwards}
+@keyframes fade{25%{opacity:.86}to{opacity:0}}@keyframes flood{to{opacity:0;transform:translateY(-150px) scale(2.4)}}@keyframes rise0{22%{opacity:.95}58%{opacity:0}to{opacity:0;transform:translateY(-150px) scale(1.7)}}.lit #open b{animation:fade .3s ease-out forwards}
 @media(prefers-reduced-motion:reduce){#open *{animation:none!important}#open{transition:opacity .4s}.lit #open{opacity:0}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">

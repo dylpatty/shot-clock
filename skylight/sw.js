@@ -1,6 +1,6 @@
 /* Skylight's service worker: the app opens from the phone itself, at once, with or without a connection.
    A new version is fetched whole, in the background, under a new name, and is there the next time the app opens. V changes with every version. Weather is never kept here. */
-const V = 'dfcd40c5f1', NAME = 'skylight-app-' + V, LIB = 'skylight-lib', FILES = ['./', 'css/app.css', 'js/app.js', 'js/data.js', 'js/sky.js', 'js/sound.js', 'js/map.js', 'js/motion.js', 'js/dial.js', 'js/bubbles.js', 'data/stars.bin', 'manifest.webmanifest', 'icons/icon-192.png'];
+const V = '4a1f380584', NAME = 'skylight-app-' + V, LIB = 'skylight-lib', FILES = ['./', 'css/app.css', 'js/app.js', 'js/data.js', 'js/sky.js', 'js/sound.js', 'js/map.js', 'js/motion.js', 'js/dial.js', 'js/bubbles.js', 'data/stars.bin', 'manifest.webmanifest', 'icons/icon-192.png'];
 const HERE = new URL(self.registration.scope), OURS = new Set(FILES.map(f => new URL(f, HERE).pathname));
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('skylight-') && k !== NAME && k !== LIB) await caches.delete(k); await self.clients.claim(); })()));
