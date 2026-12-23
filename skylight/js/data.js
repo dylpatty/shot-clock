@@ -111,6 +111,7 @@ export async function load(p, later) {
   for (const q of side) q.then(x => { Object.assign(raw, x); write(cacheKey(p), raw); setTimeout(() => later?.(new Weather(p, raw)), 0); }).catch(() => {});
   return new Weather(p, raw);
 }
+export const lend = (a, b) => { const r = read(cacheKey(a), null); if (r && !read(cacheKey(b), null)) write(cacheKey(b), { ...r, at: Math.min(r.at, now() - 601) }); };   // the forecast from round the corner, until the exact one is here
 export const forget = p => { try { localStorage.removeItem(cacheKey(p)); } catch { /* nothing kept */ } };
 
 // The usual high and low, and the extremes, of each day of the year: from the last 10 years. Asked for once a season.

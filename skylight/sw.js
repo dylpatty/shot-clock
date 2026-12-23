@@ -1,12 +1,12 @@
-/* Skylight's service worker: the app opens at once, and still opens without a connection (with the last forecast it saved).
-   Its own files come from the network first, for 3 seconds, so a new version always arrives. Weather is never kept here. */
-const NAME = 'skylight-app-v4', FILES = ['./', 'css/app.css', 'js/app.js', 'js/data.js', 'js/sky.js', 'js/sound.js', 'js/map.js', 'js/motion.js', 'js/dial.js', 'js/bubbles.js', 'data/stars.bin', 'manifest.webmanifest', 'icons/icon-192.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('skylight-app-') && k !== NAME) await caches.delete(k); await self.clients.claim(); })()));
+/* Skylight's service worker: the app opens from the phone itself, at once, with or without a connection.
+   A new version is fetched whole, in the background, under a new name, and is there the next time the app opens. V changes with every version. Weather is never kept here. */
+const V = 'dfcd40c5f1', NAME = 'skylight-app-' + V, LIB = 'skylight-lib', FILES = ['./', 'css/app.css', 'js/app.js', 'js/data.js', 'js/sky.js', 'js/sound.js', 'js/map.js', 'js/motion.js', 'js/dial.js', 'js/bubbles.js', 'data/stars.bin', 'manifest.webmanifest', 'icons/icon-192.png'];
+const HERE = new URL(self.registration.scope), OURS = new Set(FILES.map(f => new URL(f, HERE).pathname));
+self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('skylight-') && k !== NAME && k !== LIB) await caches.delete(k); await self.clients.claim(); })()));
+const first = async (name, key, req) => { const c = await caches.open(name), had = await c.match(key); if (had) return had; const r = await fetch(req); if (r.ok) c.put(key, r.clone()); return r; };
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
-  e.respondWith((async () => {
-    const c = await caches.open(NAME), key = e.request.mode === 'navigate' ? './' : e.request, had = await c.match(key), net = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(key, r.clone()); return r; });
-    if (!had) return net; return Promise.race([net.catch(() => had), new Promise(ok => setTimeout(() => ok(had), 3000))]);
-  })());
+  const q = e.request, u = new URL(q.url); if (q.method !== 'GET') return;
+  if (u.origin === HERE.origin) { const page = q.mode === 'navigate' && u.pathname.startsWith(HERE.pathname); if (page || OURS.has(u.pathname)) e.respondWith(first(NAME, page ? HERE.pathname : u.pathname, q)); }
+  else if (/^https:\/\/cdn\.jsdelivr\.net\/npm\/maplibre-gl@[\d.]+\//.test(q.url) && q.mode === 'cors') e.respondWith(first(LIB, q.url, q));   // the map's own program: one fixed version, so the map opens fast after the first time
 });

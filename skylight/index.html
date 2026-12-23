@@ -5,21 +5,63 @@
 <title>Skylight</title>
 <meta name="description" content="A weather app where the sky is the interface.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0c1738">
+<meta name="theme-color" content="#060e2a">
+<meta name="color-scheme" content="dark">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Skylight">
+<!-- The opening: a sunrise that is on the screen before anything else has loaded. The pictures further down show its first moment, so iOS starts with the same scene. -->
+<style>
+html{background:#060e2a;height:100%;overflow:hidden}body{margin:0}
+#open{position:absolute;left:0;top:0;width:100%;height:var(--sh,100vh);z-index:50;overflow:hidden;pointer-events:none}
+#open i,#open b{position:absolute;display:block}
+#open .air{inset:0 0 auto;height:54.2%;background:linear-gradient(#060e2a,#0d1e4d 42%,#1f3f86 70%,#4a68ad 86%,#c98f92 96%,#f0a57c)}
+#open .up{left:50%;top:54%;width:0;height:0}
+#open .glow{left:0;top:-260px;width:520px;height:520px;margin-left:-260px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,226,170,.85),rgba(255,186,132,.38) 34%,rgba(255,160,120,.12) 62%,transparent);opacity:.5;animation:glow 1.5s cubic-bezier(.2,.7,.2,1) .05s both}
+#open .sun{left:0;top:-42px;width:116px;height:116px;margin-left:-58px;border-radius:50%;background:linear-gradient(#fffdf4,#ffe3a0);animation:dawn 1.5s cubic-bezier(.2,.7,.2,1) .05s both}
+#open .sea{left:0;right:0;top:54%;bottom:-80px;background:linear-gradient(#5a5a8c,#24336f 14%,#0f1d4c 46%,#060e2a 82%)}
+#open b{left:50%;height:4px;border-radius:2px;background:#ffe0a8;transform-origin:50%;animation:swell 1.9s ease-in-out infinite alternate}
+#open b:nth-child(1){top:11px;width:112px;margin-left:-56px;opacity:.85}#open b:nth-child(2){top:24px;width:80px;margin-left:-40px;opacity:.6;animation-delay:-.5s}#open b:nth-child(3){top:37px;width:52px;margin-left:-26px;opacity:.4;animation-delay:-1s}#open b:nth-child(4){top:50px;width:28px;margin-left:-14px;opacity:.24;animation-delay:-1.5s}
+@keyframes dawn{to{transform:translateY(-36px)}}@keyframes glow{to{opacity:1}}@keyframes swell{to{transform:scaleX(.84)}}
+/* and then the light floods up, and the real sky is there */
+.lit #open .air{animation:fade .8s ease-out forwards}.lit #open .up{animation:flood 1s cubic-bezier(.3,0,.2,1) forwards}.lit #open .u2{animation:rise0 .95s cubic-bezier(.35,0,.15,1) forwards}.lit #open .sea{animation:sink .6s cubic-bezier(.4,0,.6,1) forwards}
+@keyframes fade{35%{opacity:.9}to{opacity:0}}@keyframes flood{to{opacity:0;transform:translateY(-150px) scale(2.4)}}@keyframes rise0{22%{opacity:.95}58%{opacity:0}to{opacity:0;transform:translateY(-150px) scale(1.7)}}@keyframes sink{to{opacity:0;transform:translateY(46px)}}.lit #open b{animation:fade .3s ease-out forwards}
+@media(prefers-reduced-motion:reduce){#open *{animation:none!important}#open{transition:opacity .4s}.lit #open{opacity:0}}
+</style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="icons/open-1320x2868.png" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1206x2622.png" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1290x2796.png" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1179x2556.png" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1260x2736.png" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1284x2778.png" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1170x2532.png" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1125x2436.png" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-1242x2688.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-828x1792.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="icons/open-750x1334.png" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)">
+<link rel="preload" as="style" href="css/app.css">
+<link rel="modulepreload" href="js/app.js"><link rel="modulepreload" href="js/data.js"><link rel="modulepreload" href="js/sky.js"><link rel="modulepreload" href="js/motion.js"><link rel="modulepreload" href="js/dial.js"><link rel="modulepreload" href="js/bubbles.js"><link rel="modulepreload" href="js/sound.js">
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
-<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div id="open" aria-hidden="true"><i class="air"></i><i class="up"><i class="glow"></i></i><i class="up u2"><i class="sun"></i></i><i class="sea"><b></b><b></b><b></b><b></b></i></div>
+<script>
+// The sunrise is drawn first. Only after that does the app begin to load, behind it.
+(function (d) {
+  var ios = navigator.standalone === true, app = ios || matchMedia('(display-mode:standalone)').matches, up = innerHeight >= innerWidth, h = ios ? (up ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width)) : innerHeight, on = false;
+  if (h - innerHeight > 80) h = innerHeight; if (app) { d.classList.add('app'); d.style.setProperty('--vh', h + 'px'); } d.style.setProperty('--sh', h + 'px');
+  function go() { if (on) return; on = true; window.__t0 = performance.now(); var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/app.css'; l.onload = l.onerror = function () { import('./js/app.js').catch(function (e) { console.error(e); document.getElementById('wait').textContent = 'Skylight couldn\u2019t start. Check your connection and open it again.'; }); }; document.head.appendChild(l); }
+  requestAnimationFrame(function () { setTimeout(go, 0); }); setTimeout(go, 400);
+})(document.documentElement);
+</script>
 <div id="foot" aria-hidden="true"></div>
 <canvas id="sky" aria-hidden="true"></canvas>
+<div id="shade" aria-hidden="true"></div>
 
 <div id="ui">
 <header id="hero" hidden>
@@ -110,6 +152,5 @@
 </dialog>
 
 <div id="toast" role="status"></div>
-<script type="module" src="js/app.js"></script>
 </body>
 </html>
