@@ -108,7 +108,7 @@ export async function load(p, later) {
   const f = await get('https://api.open-meteo.com/v1/forecast?' + w + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl&minutely_15=precipitation,snowfall&forecast_minutely_15=24&hourly=' + HOURLY + '&daily=' + DAILY + '&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=15');
   if (!f?.hourly?.time?.length || !f.current || !f.daily) throw new Error('The forecast came in another shape');
   const raw = { at: now(), f, a: old.a ?? null, w: (old.w || []).filter(a => !a.end || Date.parse(a.end) / 1000 > now()) }; write(cacheKey(p), raw);
-  for (const q of side) q.then(x => { Object.assign(raw, x); write(cacheKey(p), raw); later?.(new Weather(p, raw)); }).catch(() => {});
+  for (const q of side) q.then(x => { Object.assign(raw, x); write(cacheKey(p), raw); setTimeout(() => later?.(new Weather(p, raw)), 0); }).catch(() => {});
   return new Weather(p, raw);
 }
 export const forget = p => { try { localStorage.removeItem(cacheKey(p)); } catch { /* nothing kept */ } };
