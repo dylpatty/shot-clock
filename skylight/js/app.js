@@ -1,5 +1,5 @@
 /* Skylight: the screen. The time dial sets a moment, and the sky, the words and every card follow it. */
-import { S, save, reset, CARDS, ACTIVITIES, best, cached, load, forget, normals, search, locate, nameOf, glance, idOf, heavens, crossings, moonName, clamp, mix, sst, now, esc, T as conv, deg, span, spd, rain, rainN, snow, press, dist, snowy, wet, word, kind, compass, heat, heatC, doy } from './data.js';
+import { S, save, reset, firstRun, setUnits, CARDS, ACTIVITIES, best, cached, load, forget, normals, search, locate, nameOf, glance, idOf, heavens, crossings, moonName, clamp, mix, sst, now, esc, T as conv, deg, span, spd, rain, rainN, snow, press, dist, snowy, wet, word, kind, compass, heat, heatC, doy } from './data.js';
 import { Sky, paintMoon, backdrop, palette, css, LOOKS, GROUNDS } from './sky.js';
 import * as Sound from './sound.js';
 
@@ -163,12 +163,15 @@ const toast = (s, ms = 3200) => { put('toast', s); $('toast').classList.add('on'
 const place = () => S.places[S.at];
 function show(w, fresh) {
   const keep = !fresh && W && W.place === w.place; W = w; $('welcome').hidden = true; $('main').hidden = $('dock').hidden = false; put('place', w.place.name); const age = now() - w.got; put('asof', age > 5400 ? 'Updated ' + (age > 72000 ? w.weekday(w.got) + ' ' : '') + w.clock(w.got) : w.place.sub || '');
-  html('dots', S.places.length > 1 ? S.places.map((_, i) => '<i class="' + (i === S.at ? 'on' : '') + '"></i>').join('') : ''); const a = w.alerts[0], e = $('alert'); e.hidden = !a; if (a) { e.className = 'alert l' + a.level; e.innerHTML = WARN + '<span>' + esc(a.name) + (w.alerts.length > 1 ? ' and ' + (w.alerts.length - 1) + ' more' : '') + '</span>'; }
+  html('dots', S.places.length > 1 ? S.places.map((_, i) => '<i class="' + (i === S.at ? 'on' : '') + '"></i>').join('') : ''); warn(); put('wait', '');
   dial(); say = outlook(); deck(); if (!keep || live) { live = true; auto = null; seek(now()); } else seek(t); playIcon(); dirty = true; document.title = deg(w.cur.T) + ' ' + w.place.name;
 }
+function warn() { const a = W.alerts[0], e = $('alert'); e.hidden = !a; if (a) { e.className = 'alert l' + a.level; html(e, WARN + '<span>' + esc(a.name) + (W.alerts.length > 1 ? ' and ' + (W.alerts.length - 1) + ' more' : '') + '</span>'); } }
+function late(w) { if (!W || W.place !== w.place || place() !== w.place) return; const tx = W.moonTx; W = w; W.moonTx = tx; warn(); if ($('c-air')) fill('air'); dirty = true; }
 async function refresh(force) {
   const p = place(); if (!p) return; const had = cached(p), n = ++busy; if (had && (!W || W.place !== p)) show(had, true); if (had && !force && now() - had.got < 600) { side(p); return; }
-  try { const w = await load(p); if (n === busy) { show(w, !had); side(p); } } catch (e) { console.warn('Skylight:', e.message); if (n === busy) had ? toast('Can\'t reach the weather service. Showing the forecast from ' + had.clock(had.got) + '.') : ($('main').hidden && ($('welcome').hidden = false), toast('Can\'t reach the weather service. Check your connection and try again.', 5000)); }
+  if (!had) { $('welcome').hidden = true; if (!W) put('wait', 'Looking at the sky over ' + (p.name === 'My location' ? 'you' : p.name)); else put('place', p.name); }
+  try { const w = await load(p, late); if (n === busy) { show(w, !had); side(p); } } catch (e) { console.warn('Skylight:', e.message); if (n === busy) had ? toast('Can\'t reach the weather service. Showing the forecast from ' + had.clock(had.got) + '.') : (put('wait', ''), $('main').hidden && ($('welcome').hidden = false), toast('Can\'t reach the weather service. Check your connection and try again.', 5000)); }
 }
 async function side(p) { norm = null; try { const n = await normals(p); if (place() === p) { norm = n; if ($('c-normal')) fill('normal'); } } catch { /* the card stays away */ } }
 function choose(i, dir = 0) { S.at = clamp(i, 0, S.places.length - 1); save(); norm = null; const h = $('hero'); if (dir && !still()) h.animate([{ transform: 'translateX(' + dir * 40 + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1)' }); scrollTo(0, 0); refresh(); }
@@ -235,10 +238,10 @@ function step(ms, dt) {
 
 /* ---------- start ---------- */
 apply(); sky.quality(S.quality);
-const m = decodeURIComponent(location.hash).match(/^#(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)(?:,(.{1,60}))?$/);
+const m = decodeURIComponent(location.hash).match(/^#(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)(?:,([^,]{1,60}))?(?:,([cf]))?$/);
 if (m) {   // opened from the kitten widget: it says where you are, and the address is cleaned at once
   const p = { lat: +m[1], lon: +m[2], name: m[3] || 'My location', sub: '' }; history.replaceState(null, '', location.pathname);
-  if (Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180) { const o = S.places.find(x => x.me); if (o && idOf(o) === idOf(p)) { S.at = S.places.indexOf(o); if (m[3]) o.name = m[3]; save(); } else add(p, true); }
+  if (m[4] && firstRun) setUnits(m[4] === 'f'); if (Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180) { const o = S.places.find(x => x.me); if (o && idOf(o) === idOf(p)) { S.at = S.places.indexOf(o); if (m[3]) o.name = m[3]; save(); } else add(p, true); }
 }
 if (S.places.length) refresh(); else $('welcome').hidden = false;
 requestAnimationFrame(q => { last = q; frame(q); });

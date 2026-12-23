@@ -4,7 +4,8 @@
 
 /* ---------- settings ---------- */
 const KEY = 'skylight.settings.v1', region = (navigator.language || 'en-CA').split('-')[1] || '';
-const US = region === 'US', h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 !== false;
+const CANADA = /Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Moncton|Whitehorse|Iqaluit|Yellowknife/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');   // a phone set to US English in Canada still wants metric
+const US = region === 'US' && !CANADA, h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 !== false;
 export const CARDS = { next: 'Next hours', days: 'Daily forecast', map: 'Radar', best: 'Best time to', air: 'Air quality', sun: 'Sun', wind: 'Wind', moon: 'Moon', normal: 'Averages', wear: 'What to wear', rain: 'Rain and snow', feels: 'Feels like', humidity: 'Humidity', uv: 'UV index', visibility: 'Visibility', pressure: 'Pressure' };
 const DEFAULTS = {
   places: [], at: 0, look: 'natural', ground: 'hills', font: 'system', weight: 200, fx: 1, glass: .5, quality: 'auto', motion: true, days: 10, activity: 'run',
@@ -13,9 +14,10 @@ const DEFAULTS = {
 };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode, or full: the app works without */ } };
-const kept = read(KEY, {});
+const kept = read(KEY, {}); export const firstRun = !Object.keys(kept).length;
 export const S = { ...DEFAULTS, ...kept, units: { ...DEFAULTS.units, ...kept.units } };
 S.cards = [...S.cards.filter(c => CARDS[c]), ...Object.keys(CARDS).filter(c => !S.cards.includes(c))];
+export const setUnits = f => Object.assign(S.units, f ? { t: 'f', w: 'mph', p: 'in', pr: 'inHg', d: 'mi' } : { t: 'c', w: 'km/h', p: 'mm', pr: 'hPa', d: 'km' });
 export const save = () => write(KEY, S);
 export const reset = () => { const { places, at } = S; Object.assign(S, structuredClone(DEFAULTS), { places, at }); save(); };
 
@@ -93,20 +95,21 @@ async function alerts(p) {
   const jobs = [];
   if (ca) jobs.push(get('https://api.weather.gc.ca/collections/weather-alerts/items?f=json&limit=20&bbox=' + [lo - .01, la - .01, lo + .01, la + .01].map(x => x.toFixed(3)), 9000).then(r => { for (const { properties: a } of r.features || []) if (!/ended|cancel/i.test(a.status_en || '')) out.push({ name: a.alert_name_en || a.alert_short_name_en, level: /warning/i.test(a.alert_type || a.alert_name_en) ? 2 : /watch/i.test(a.alert_type || a.alert_name_en) ? 1 : 0, area: a.feature_name_en, text: a.alert_text_en, end: a.event_end_datetime || a.expiration_datetime, by: 'Environment Canada' }); }));
   if (us) jobs.push(get('https://api.weather.gov/alerts/active?point=' + la.toFixed(3) + ',' + lo.toFixed(3), 9000).then(r => { for (const { properties: a } of r.features || []) out.push({ name: a.event, level: /warning/i.test(a.event) ? 2 : /watch/i.test(a.event) ? 1 : 0, area: a.areaDesc, text: [a.description, a.instruction].filter(Boolean).join('\n\n'), end: a.ends || a.expires, by: a.senderName }); }));
-  await Promise.allSettled(jobs); const seen = new Set();
+  const done = await Promise.allSettled(jobs); if (jobs.length && done.every(d => d.status === 'rejected')) return null; const seen = new Set();
   return out.filter(a => a.name && !seen.has(a.name) && seen.add(a.name)).sort((a, b) => b.level - a.level).map(a => ({ ...a, name: a.name[0].toUpperCase() + a.name.slice(1), text: (a.text || '').slice(0, 6000) }));
 }
 const cacheKey = p => 'skylight.w1.' + idOf(p);
 export const cached = p => { const r = read(cacheKey(p), null); try { return r && now() - r.at < 9 * 86400 && r.f?.hourly ? new Weather(p, r) : null; } catch { return null; } };
-export async function load(p) {
-  const w = where(p), side = q => q.catch(() => null);
-  const [f, a, al] = await Promise.all([
-    get('https://api.open-meteo.com/v1/forecast?' + w + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl&minutely_15=precipitation,snowfall&forecast_minutely_15=24&hourly=' + HOURLY + '&daily=' + DAILY + '&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=15'),
-    side(get('https://air-quality-api.open-meteo.com/v1/air-quality?' + w + '&current=us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide&hourly=us_aqi&past_days=1&forecast_days=5&timezone=auto&timeformat=unixtime')),
-    side(alerts(p)),
-  ]);
+// The forecast comes first and alone. Air and alerts follow in their own time through later(weather), so a slow service holds nothing up.
+export async function load(p, later) {
+  const w = where(p), old = read(cacheKey(p), {}), side = [
+    get('https://air-quality-api.open-meteo.com/v1/air-quality?' + w + '&current=us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide&hourly=us_aqi&past_days=1&forecast_days=5&timezone=auto&timeformat=unixtime').then(a => ({ a })), alerts(p).then(q => (q ? { w: q } : {})),
+  ];
+  const f = await get('https://api.open-meteo.com/v1/forecast?' + w + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl&minutely_15=precipitation,snowfall&forecast_minutely_15=24&hourly=' + HOURLY + '&daily=' + DAILY + '&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=15');
   if (!f?.hourly?.time?.length || !f.current || !f.daily) throw new Error('The forecast came in another shape');
-  const raw = { at: now(), f, a, w: al }; write(cacheKey(p), raw); return new Weather(p, raw);
+  const raw = { at: now(), f, a: old.a ?? null, w: (old.w || []).filter(a => !a.end || Date.parse(a.end) / 1000 > now()) }; write(cacheKey(p), raw);
+  for (const q of side) q.then(x => { Object.assign(raw, x); write(cacheKey(p), raw); later?.(new Weather(p, raw)); }).catch(() => {});
+  return new Weather(p, raw);
 }
 export const forget = p => { try { localStorage.removeItem(cacheKey(p)); } catch { /* nothing kept */ } };
 
