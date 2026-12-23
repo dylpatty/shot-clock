@@ -14,7 +14,8 @@ export const moving = () => awake.size > 0;
 
 /* The sheets: they rise on a spring, follow the finger down, and the screen behind steps back a little */
 const ui = document.getElementById('ui'), P = new Map();
-function lay(d, p) { d.style.transform = 'translate3d(0,' + (p * 100).toFixed(3) + '%,0)'; const k = Math.max(0, Math.min(1, 1 - p)); d.style.setProperty('--p', k.toFixed(3)); if (d.classList.contains('sheet')) { ui.style.transform = k > .001 ? 'scale(' + (1 - .055 * k).toFixed(4) + ')' : ''; ui.style.opacity = (1 - .35 * k).toFixed(3); } }
+export let veil = 0;   // how far the page is dimmed behind a sheet
+function lay(d, p) { d.style.transform = 'translate3d(0,' + (p * 100).toFixed(3) + '%,0)'; const k = Math.max(0, Math.min(1, 1 - p)); d.style.setProperty('--p', k.toFixed(3)); if (d.classList.contains('sheet')) { veil = .46 * k; ui.style.transform = k > .001 ? 'scale(' + (1 - .055 * k).toFixed(4) + ')' : ''; ui.style.opacity = (1 - .35 * k).toFixed(3); } }
 export function openSheet(d) { if (d.open && !P.get(d)?.leaving) return; const s = P.get(d) ?? new Spring(1, p => lay(d, p), .46, .88); P.set(d, s); s.leaving = false; if (!d.open) { s.set(1); d.showModal(); d.scrollTop = 0; } s.go(0); }
 export function closeSheet(d, v = 0) { const s = P.get(d); if (!d.open) return; if (!s) return d.close(); s.leaving = true; s.r = .4; s.z = 1; s.go(1.02, Math.max(v, s.v), () => { if (s.leaving) { d.close(); lay(d, 1); ui.style.transform = ui.style.opacity = ''; } s.r = .46; s.z = .88; }); if (reduced) d.close(); }
 export function sheet(d) {

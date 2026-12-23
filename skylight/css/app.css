@@ -5,7 +5,9 @@
 :root{color-scheme:dark;--soft:rgba(255,255,255,.76);--hair:rgba(255,255,255,.15);--card:rgba(30,44,74,.5);--wet:#93d3ff;--dock:218px;--dk:calc(var(--dock) + var(--db));--db:max(10px,calc(var(--sb) - 12px));--H:100svh;--hero:280px;
   --spring:linear(0,.048,.16,.298,.441,.573,.687,.781,.855,.91,.951,.978,.996,1.007,1.013,1.015,1.015,1.014,1.012,1.009,1.007,1.005,1.003,1.002,1);--pop:linear(0,.065,.218,.406,.594,.758,.888,.981,1.041,1.073,1.083,1.08,1.068,1.053,1.037,1.023,1.011,1.003,.997,.994,.993,.994,.996,.998,1);--ease:cubic-bezier(.32,.72,0,1);
  --face:-apple-system,"SF Pro Display","Inter","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--weight:200;
-  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sheet:#131d3b}
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sheet:#131d3b;--vh:100%;--top:max(calc(var(--st) + 6px),22px);--rise:calc(var(--vh)*.08)}
+/* On the Home Screen iOS blurs the first 105 points or so, under the clock and a little below it. Sky may lie there, words may not. */
+.app{--top:max(calc(var(--st)*1.7),22px);--rise:max(calc(var(--vh)*.08),calc(var(--st)*1.66))}
 [data-font=rounded]{--face:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif}
 [data-font=serif]{--face:ui-serif,"New York",Georgia,serif}
 [data-font=mono]{--face:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
@@ -19,21 +21,24 @@ svg{fill:none}
 button{transition:scale .5s var(--pop),opacity .25s,background-color .3s,color .3s}button:active{scale:.94;transition-duration:.12s}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 #sky{position:fixed;left:0;top:0;width:100%;height:max(100%,100lvh);display:block}
+/* iOS gives an app on the Home Screen a page that is one status bar too short. So there the page gets the height of the screen itself, and nothing in it hangs on the bottom of iOS's own frame. */
+.app,.app body,.app #sky{height:var(--vh)}.app body,.app #sky{position:absolute;inset:0 0 auto}
+#foot{position:fixed;z-index:3;left:0;right:0;top:calc(100% - 8px);height:8px;pointer-events:none}.app #foot,:root:has(dialog[open]) #foot{display:none}
 #ui{position:absolute;inset:0;transform-origin:50% 42%;will-change:transform}
 
 /* the words: they stay in place, and fold into the top as the cards come up */
-#hero{position:absolute;z-index:1;inset:0 0 auto;padding:max(calc(var(--st) + 6px),22px) 20px 0;text-align:center;pointer-events:none;text-shadow:0 1px 3px rgba(6,14,40,.22),0 1px 22px rgba(6,14,40,.42)}
+#hero{position:absolute;z-index:1;inset:0 0 auto;padding:var(--top) 20px 0;text-align:center;pointer-events:none;text-shadow:0 1px 3px rgba(6,14,40,.22),0 1px 22px rgba(6,14,40,.42)}
 #hero>*{transform-origin:50% 0;will-change:transform,opacity}
-.place{font-size:33px;font-weight:400;letter-spacing:-.015em;line-height:40px;min-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place{font-size:33px;font-weight:400;letter-spacing:-.015em;line-height:40px;min-height:40px;white-space:nowrap}
 .asof{font-size:14px;font-weight:500;color:rgba(255,255,255,.82);line-height:18px;min-height:18px}
 .temp{position:relative;width:max-content;margin:0 auto -4px;font-size:clamp(92px,27vw,128px);font-weight:var(--weight);line-height:1.02;letter-spacing:-.045em;font-variant-numeric:tabular-nums}.temp i{position:absolute;left:100%;top:0;font-style:normal;margin-left:-.01em}
 [data-font=mono] .temp{letter-spacing:-.09em}
 .cond{font-size:21px;font-weight:600;letter-spacing:-.01em;line-height:26px;min-height:26px}
 .hl{font-size:18px;font-weight:500;line-height:24px;min-height:24px;white-space:pre;font-variant-numeric:tabular-nums}
-.mini{position:absolute;left:0;right:0;top:calc(max(var(--st) + 6px,22px) + 22px);font-size:16px;font-weight:600;line-height:22px;white-space:pre;opacity:0;font-variant-numeric:tabular-nums}
+.mini{position:absolute;left:0;right:0;top:calc(var(--top) + 22px);font-size:16px;font-weight:600;line-height:22px;white-space:pre;opacity:0;font-variant-numeric:tabular-nums}
 
 /* the strip that scrolls: it melts away under the title and over the hours, so the sky shows there and nothing is cut */
-#scroll{position:absolute;z-index:2;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;--top:max(var(--st) + 6px,22px);--mb:calc(var(--dk) - 12px);transition:--mb .5s var(--ease);
+#scroll{position:absolute;z-index:2;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;--mb:calc(var(--dk) - 12px);transition:--mb .5s var(--ease);
   -webkit-mask-image:linear-gradient(transparent calc(var(--top) + 46px),#000 calc(var(--top) + 84px),#000 calc(100% - var(--mb) - 26px),transparent calc(100% - var(--mb) + 6px));mask-image:linear-gradient(transparent calc(var(--top) + 46px),#000 calc(var(--top) + 84px),#000 calc(100% - var(--mb) - 26px),transparent calc(100% - var(--mb) + 6px))}
 #scroll::-webkit-scrollbar{display:none}.down #scroll{--mb:calc(var(--db) + 44px)}
 #main{padding:0 16px calc(var(--dk) + 40px);max-width:1240px;margin-inline:auto}
@@ -106,7 +111,7 @@ footer{font-size:13px;color:var(--soft);line-height:1.45;padding:16px 4px 0}foot
 
 /* sheets */
 dialog{border:0;padding:0;color:#fff;max-width:none;max-height:none}
-.sheet{position:fixed;inset:auto 0 -40px;width:100%;max-width:640px;margin-inline:auto;height:calc(92% + 40px);border-radius:30px 30px 0 0;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:blur(34px) saturate(1.5);backdrop-filter:blur(34px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);overflow-y:auto;overscroll-behavior:contain;padding:0 20px calc(var(--sb) + 68px)}
+.sheet{position:fixed;inset:var(--rise) 0 auto;width:100%;max-width:640px;margin-inline:auto;height:calc(var(--vh) - var(--rise) + 40px);border-radius:30px 30px 0 0;background:color-mix(in srgb,var(--sheet) 90%,transparent);-webkit-backdrop-filter:blur(34px) saturate(1.5);backdrop-filter:blur(34px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);overflow-y:auto;overscroll-behavior:contain;padding:0 20px calc(var(--sb) + 68px)}
 .sheet{will-change:transform;--p:0}
 .sheet>header::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(255,255,255,.34)}
 dialog::backdrop{background:rgba(4,8,22,calc(.46*var(--p,1)))}
@@ -131,18 +136,24 @@ input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:44px;bac
 .al{padding:4px 0 20px;border-bottom:.5px solid var(--hair)}.al h3{margin-top:18px}.al p{white-space:pre-line;font-size:16px;line-height:1.45;margin-top:10px}
 
 /* welcome */
-#welcome{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:24px 24px calc(var(--sb) + 34px);max-width:520px;margin-inline:auto;text-shadow:0 1px 18px rgba(6,14,40,.4)}
+#welcome{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:24px 24px calc(var(--sb) + 34px);max-width:520px;margin-inline:auto;text-shadow:0 1px 18px rgba(6,14,40,.4)}
 #welcome h1{font-size:clamp(60px,18vw,92px);font-weight:200;letter-spacing:-.05em;line-height:1}#welcome p{font-size:21px;font-weight:500;line-height:1.3;margin:0 0 20px}#welcome button{text-shadow:none}
 
-#wait{position:fixed;left:24px;right:24px;bottom:calc(var(--sb) + 60px);font-size:24px;font-weight:500;line-height:1.3;letter-spacing:-.015em;text-shadow:0 1px 18px rgba(6,14,40,.5)}#wait:not(:empty){animation:breathe 2.4s ease-in-out infinite}@keyframes breathe{50%{opacity:.55}}
+#wait{position:absolute;left:24px;right:24px;bottom:calc(var(--sb) + 60px);font-size:24px;font-weight:500;line-height:1.3;letter-spacing:-.015em;text-shadow:0 1px 18px rgba(6,14,40,.5)}#wait:not(:empty){animation:breathe 2.4s ease-in-out infinite}@keyframes breathe{50%{opacity:.55}}
 
 /* map */
-#mapbox{position:fixed;inset:0;width:100%;height:100%;background:#0b1430;overflow:hidden}#map{position:absolute;inset:0}#stream{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mapbox{position:fixed;inset:0 0 auto;width:100%;height:var(--vh);background:#0b1430;overflow:hidden}#map{position:absolute;inset:0}#stream{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .glassy{background:rgba(16,26,52,.62)!important;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22)}
-#mapbox .done{position:absolute;z-index:3;top:calc(var(--st) + 14px);right:14px}.legend{position:absolute;z-index:3;top:calc(var(--st) + 14px);left:14px;border-radius:18px;padding:9px 14px;font-size:14px;font-weight:600;max-width:220px}.legend i{display:block;height:7px;border-radius:4px;margin:6px 0 4px;width:168px}.legend span{display:flex;justify-content:space-between;font-weight:500;color:var(--soft);font-size:13px}
+#mapbox .done{position:absolute;z-index:3;top:var(--top);right:14px}.legend{position:absolute;z-index:3;top:var(--top);left:14px;border-radius:18px;padding:9px 14px;font-size:14px;font-weight:600;max-width:220px}.legend i{display:block;height:7px;border-radius:4px;margin:6px 0 4px;width:168px}.legend span{display:flex;justify-content:space-between;font-weight:500;color:var(--soft);font-size:13px}
 .mapdock{position:absolute;z-index:3;left:10px;right:10px;bottom:max(10px,var(--sb));max-width:640px;margin-inline:auto;border-radius:30px;padding:12px;background:rgba(16,26,52,.62);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22)}
 .mapdock .chips{flex-wrap:nowrap;gap:5px}.mapdock .chip{flex:1;padding:0;min-height:40px}.mapbar{display:flex;align-items:center;gap:10px;margin-top:6px}.mapbar button{width:44px;height:44px;flex:none;display:grid;place-items:center}.mapbar button svg{width:18px;height:18px;fill:#fff}.mapbar input{max-width:none}.mapbar output{width:86px;text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
 .maplibregl-ctrl-attrib{background:rgba(10,18,40,.6)!important;color:#cdd6ea;font-size:11px!important}.maplibregl-ctrl-attrib a{color:#fff!important}.maplibregl-ctrl-bottom-right{bottom:calc(max(10px,var(--sb)) + 126px)!important}
 .maplibregl-marker.pin{left:0;top:0;transform:none}
-#toast{position:fixed;z-index:9;left:50%;bottom:calc(var(--dk) + 14px);transform:translate(-50%,24px) scale(.94);opacity:0;pointer-events:none;transition:transform .6s var(--spring),opacity .3s;background:rgba(10,16,36,.92);border-radius:22px;padding:11px 18px;font-size:15px;font-weight:500;max-width:min(90vw,440px);text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:absolute;z-index:9;left:50%;bottom:calc(var(--dk) + 14px);transform:translate(-50%,24px) scale(.94);opacity:0;pointer-events:none;transition:transform .6s var(--spring),opacity .3s;background:rgba(10,16,36,.92);border-radius:22px;padding:11px 18px;font-size:15px;font-weight:500;max-width:min(90vw,440px);text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Safari carries the colour of a sheet on behind its bar, if the sheet is one plain colour */
+html:not(.app) .sheet{background:var(--sheet);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* a short window, such as Safari with its bar: the same things, closer together */
+@media(max-height:770px) and (max-width:700px){html:not(.app){--top:max(calc(var(--st) + 4px),10px)}.asof{display:none}.temp{font-size:clamp(84px,24vw,112px)}.first{padding-top:calc(var(--hero) + 11px);padding-bottom:26px}.low{padding-top:12px;gap:8px}.cap{margin-top:6px}.alert{min-height:34px}.story{font-size:16px}}

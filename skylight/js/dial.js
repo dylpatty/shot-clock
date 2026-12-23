@@ -43,6 +43,6 @@ export class Dial {
     g = c.createLinearGradient(0, TT - 6, 0, WB + 3); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,.35)'); c.fillStyle = g; c.shadowColor = 'rgba(8,16,40,.55)'; c.shadowBlur = 4; rr(mid - 1, TT - 6, 2, WB - TT + 9, 1); c.beginPath(); c.arc(mid, TT - 6, 3.4, 0, 6.29); c.fill(); c.shadowBlur = 0;
     // behind it all: the light of the day, warm at both ends, and the needle's own column
     c.globalCompositeOperation = 'destination-over'; g = c.createLinearGradient(mid - 10, 0, mid + 10, 0); c.fillStyle = 'rgba(255,255,255,.075)'; rr(mid - 13, TT - 6, 26, WB - TT + 9, 13);
-    g = c.createLinearGradient(X(i0), 0, X(i1), 0); const W0 = X(i1) - X(i0); for (let i = i0; i <= i1; i++) { const e = D[i].e, d = sst(-5, 7, e), tw = Math.exp(-(((e - .5) / 8) ** 2)); g.addColorStop(clamp((X(i) - X(i0)) / W0), 'rgba(' + [mix(150, 255, tw), mix(200, 196, tw), mix(255, 160, tw)].map(Math.round) + ',' + (.17 * d + .05 * tw).toFixed(3) + ')'); } c.fillStyle = g; c.fillRect(0, 0, w, H); c.globalCompositeOperation = 'source-over';
+    g = c.createLinearGradient(X(i0), 0, X(i1), 0); const W0 = X(i1) - X(i0); for (let i = i0; i <= i1; i++) { g.addColorStop(clamp((X(i) - X(i0)) / W0), 'rgba(176,208,255,' + (.18 * sst(-9, 14, D[i].e)).toFixed(3) + ')'); } c.fillStyle = g; c.fillRect(0, 0, w, H); c.globalCompositeOperation = 'source-over';
   }
 }

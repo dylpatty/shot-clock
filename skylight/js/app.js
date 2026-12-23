@@ -2,7 +2,7 @@
 import { S, save, reset, firstRun, setUnits, CARDS, ACTIVITIES, best, cached, load, forget, normals, search, locate, nameOf, glance, idOf, heavens, crossings, moonName, clamp, mix, sst, now, esc, T as conv, deg, span, spd, rain, rainN, snow, press, dist, snowy, wet, word, kind, compass, heat, heatC, doy } from './data.js';
 import { Sky, paintMoon, backdrop, palette, css, LOOKS, GROUNDS } from './sky.js';
 import * as Sound from './sound.js';
-import { reduced, Spring, tick, moving, openSheet, closeSheet, sheet, swap } from './motion.js';
+import { reduced, Spring, tick, moving, openSheet, closeSheet, sheet, swap, veil } from './motion.js';
 import { Dial, PX, use } from './dial.js';
 import { Bubbles } from './bubbles.js';
 
@@ -238,15 +238,20 @@ const shut = () => { const m = $('mapbox'); if (!m.open) return; if (still()) re
 $('openMap').onclick = () => W && openMap(); $('mapbox').addEventListener('close', () => import('./map.js').then(m => m.close()));
 
 /* ---------- each frame ---------- */
-let last = 0, stale = true, lastT = 0, lastTint = '', lastCards = 0, y = 0, yy = -1, dir = 0, slim = false, HH = 800, page = [12, 23, 56], paged = '', sun = null;
+let last = 0, stale = true, lastT = 0, lastTint = '', lastCards = 0, y = 0, yy = -1, dir = 0, slim = false, HH = 800, page = [12, 23, 56], paged = '', floor = [12, 23, 56], floored = '', sun = null;
 // The first screen is exactly as tall as the phone, whatever the phone says its height is
-function fit() { HH = box.clientHeight || innerHeight; const r = document.documentElement.style; r.setProperty('--H', HH + 'px'); r.setProperty('--hero', $('hl').offsetTop + $('hl').offsetHeight + 'px'); }
-new ResizeObserver(fit).observe(document.body);
+const app = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches; document.documentElement.classList.toggle('app', app); let tall = 0;
+function screenful() {   // how tall the page really is: iOS can leave a status bar's height out of its own answer
+  const e = document.createElement('i'); e.style.cssText = 'position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top,0px)'; document.body.append(e); const st = parseFloat(getComputedStyle(e).paddingTop) || 0; e.remove(); if (!app) return 0;
+  const up = innerHeight >= innerWidth, full = up ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = full - innerHeight; return st && gap > 0 && gap <= st + 2 ? full : innerHeight;
+}
+function fit() { const n = screenful(); if (n !== tall) { tall = n; if (n) document.documentElement.style.setProperty('--vh', n + 'px'); } HH = box.clientHeight || innerHeight; const p = $('place'), room = innerWidth - 40; p.style.fontSize = ''; const w = p.scrollWidth; if (w > room) p.style.fontSize = Math.max(20, 33 * room / w).toFixed(1) + 'px'; const r = document.documentElement.style; r.setProperty('--H', HH + 'px'); r.setProperty('--hero', $('hl').offsetTop + $('hl').offsetHeight + 'px'); }
+new ResizeObserver(fit).observe(document.body); fit(); addEventListener('scroll', () => { if (scrollY || scrollX) scrollTo(0, 0); }, { passive: true });
 box.addEventListener('scroll', () => { const n = box.scrollTop, d = n - y; y = n; dir = Math.sign(d) === Math.sign(dir) ? dir + d : d; const s = y < 60 ? false : dir > 26 ? true : dir < -34 ? false : slim; if (s !== slim) dockTo(s); }, { passive: true });
 const dockTo = s => { slim = s; $('dock').classList.toggle('slim', s); document.documentElement.classList.toggle('down', s); }; $('slimT').onclick = () => { dir = 0; dockTo(false); };
 function hero(s) {   // the title folds into the top as the cards come up
   const k = sst(0, 120, s), f = (id, o, tr) => { const e = $(id).style; e.opacity = o.toFixed(3); if (tr !== undefined) e.transform = tr; }, up = 'translate3d(0,' + (-s * .3).toFixed(1) + 'px,0)';
-  $('place').style.transform = 'translate3d(0,' + (-7 * k).toFixed(1) + 'px,0) scale(' + (1 - .34 * k).toFixed(4) + ')'; f('asof', 1 - sst(0, 26, s)); f('temp', 1 - sst(22, 84, s), up + ' scale(' + (1 - .1 * k).toFixed(4) + ')'); f('cond', 1 - sst(8, 48, s), up); f('hl', 1 - sst(0, 28, s), up); f('mini', sst(72, 118, s), 'translate3d(0,' + (10 * (1 - sst(72, 118, s))).toFixed(1) + 'px,0)');
+  $('place').style.transform = 'translate3d(0,' + (-5 * k).toFixed(1) + 'px,0) scale(' + (1 - .34 * k).toFixed(4) + ')'; f('asof', 1 - sst(0, 26, s)); f('temp', 1 - sst(22, 84, s), up + ' scale(' + (1 - .1 * k).toFixed(4) + ')'); f('cond', 1 - sst(8, 48, s), up); f('hl', 1 - sst(0, 28, s), up); f('mini', sst(72, 118, s), 'translate3d(0,' + (10 * (1 - sst(72, 118, s))).toFixed(1) + 'px,0)');
 }
 const near = (a, b, k) => a + (((b - a) % 360 + 540) % 360 - 180) * k;
 function frame(ms) { requestAnimationFrame(frame); if (document.hidden) { last = ms; return; } const dt = Math.min(.1, (ms - last) / 1000); last = ms; step(ms, dt); }
@@ -278,7 +283,8 @@ function step(ms, dt) {
   const [mid, sh, cov, g] = sky.tint, c = 'rgba(' + mid.map((x, i) => Math.round(Math.sqrt(mix(x, sh[i], cov * .7)) * 255 * mix(.56, .46, g) * (S.look === 'noir' ? .7 : 1))) + ',' + (.24 + S.glass * .46).toFixed(2) + ')'; if (c !== lastTint) document.documentElement.style.setProperty('--card', lastTint = c);
 }
 // iOS lays a veil in the page's own colour over the status bar of a Home Screen app. So the page always has the colour of the sky up there, and the sky goes on round the Dynamic Island.
-function tone(dt) { const k = 1 - Math.exp(-dt * 6); page = page.map((x, i) => mix(x, sky.top[i], k)); const c = 'rgb(' + page.map(Math.round) + ')'; if (c !== paged) { paged = c; document.documentElement.style.backgroundColor = c; themeC.content = c; } }
+// Safari draws its own flat strips there and behind its buttons: the sky runs into exactly those colours at both ends, so no edge can show.
+function tone(dt) { const k = 1 - Math.exp(-dt * 6); page = page.map((x, i) => mix(x, sky.top[i], k)); floor = floor.map((x, i) => mix(x, sky.low[i], k)); const dark = x => 'rgb(' + x.map((q, i) => Math.round(mix(Math.round(q), [4, 8, 22][i], app ? 0 : veil))) + ')', c = dark(page), f = dark(floor); if (c !== paged) { paged = c; document.documentElement.style.backgroundColor = c; themeC.content = c; } if (!app && f !== floored) $('foot').style.backgroundColor = floored = f; sky.ends = app ? null : [page.map(x => Math.round(x) / 255), floor.map(x => Math.round(x) / 255)]; }
 const themeC = document.querySelector('meta[name=theme-color]');
 
 /* ---------- start ---------- */

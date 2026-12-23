@@ -88,7 +88,7 @@ precision highp float;out vec4 o;uniform float uNight;void main(){o=vec4(vec3(.4
 const FINAL = `#version 300 es
 precision highp float;precision highp sampler2D;
 in vec2 uv;out vec4 o;
-uniform float uAsp,uTime,uRain,uSnow,uFog,uNight,uFrost,uSlant,uWhite,uMoonR,uPhase,uMoonOn,uSunOn,uPx,uGlass,uRays,uIce,uHalo,uMetT,uSight;uniform int uGround,uLook;
+uniform float uAsp,uTime,uRain,uSnow,uFog,uNight,uFrost,uSlant,uWhite,uMoonR,uPhase,uMoonOn,uSunOn,uPx,uGlass,uRays,uIce,uHalo,uMetT,uSight;uniform vec2 uEnd;uniform vec3 uTopC,uLowC;uniform int uGround,uLook;
 uniform vec2 uSunP,uMoonP,uTilt;uniform vec3 uHill,uLit,uGlow,uFlash;uniform vec4 uMet,uBolt;uniform sampler2D uScene,uNoise,uStars,uMilk;
 ${CAM}
 float h1(float n){return fract(sin(n*91.345)*47453.5453);}
@@ -183,6 +183,7 @@ void main(){vec2 p=uv,q=vec2(uv.x*uAsp,uv.y);float lod=uFrost*4.3,gl=uRain*(1.-u
   c*=mix(1.,.74,smoothstep(.40,.72,uv.y)*(1.-.25*smoothstep(.9,1.,uv.y))*(1.-uNight));c*=mix(1.,.66,smoothstep(.46,.28,uv.y)*(uGround==2?1.:1.-uNight*.6)*(1.-uFrost));c*=mix(1.,.6,uFrost);
   c*=1.-.16*dot(uv-.5,uv-.5)*(1.-uFrost);
   c=sqrt(clamp(c,0.,1.));c+=(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5)/255.;
+  c=mix(c,uTopC,smoothstep(1.-uEnd.x,1.-uEnd.x*.03,uv.y)*step(1e-5,uEnd.x));c=mix(c,uLowC,smoothstep(uEnd.y,uEnd.y*.22,uv.y)*step(1e-5,uEnd.y));
   o=vec4(c,1.);}`;
 
 /* Colours by the height of the sun over the horizon: overhead, middle, low, horizon, glow of the sun, lit cloud, cloud in shade */
@@ -214,7 +215,7 @@ let catalogue = null; const stars = () => catalogue ??= fetch(new URL('../data/s
 
 export class Sky {
   constructor(canvas) {
-    this.cv = canvas; this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); this.ok = false; this.scale = Math.min(devicePixelRatio || 1, 2); this.cost = 16; this.slowAt = 0; this.wind = [Math.random() * 60, Math.random() * 60]; this.flash = 0; this.flashAt = [0, 0]; this.bolt = [0, 0, 0, 0]; this.next = 0; this.n = 0; this.L = null; this.onflash = null; this.met = null; this.metAt = 0; this.tilt = [0, 0]; this.top = [12, 23, 56]; this.S = null;
+    this.cv = canvas; this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); this.ok = false; this.scale = Math.min(devicePixelRatio || 1, 2); this.cost = 16; this.slowAt = 0; this.wind = [Math.random() * 60, Math.random() * 60]; this.flash = 0; this.flashAt = [0, 0]; this.bolt = [0, 0, 0, 0]; this.next = 0; this.n = 0; this.L = null; this.onflash = null; this.met = null; this.metAt = 0; this.tilt = [0, 0]; this.top = [12, 23, 56]; this.low = [12, 23, 56]; this.ends = null; this.S = null;
     if (this.gl) { this.setup(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ok = false; }); canvas.addEventListener('webglcontextrestored', () => this.setup()); }
   }
   prog(fs, vs = QUAD) { const gl = this.gl, p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type]; } return { p, u }; }
@@ -225,7 +226,7 @@ export class Sky {
   setup() {
     try {
       const gl = this.gl; this.A = this.prog(SCENE); this.B = this.prog(FINAL); this.M = this.prog(MILKY); this.P = this.prog(STARF, STARV); this.Q = this.prog(LINEF, LINEV); this.none = gl.createVertexArray(); gl.bindVertexArray(this.none); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, NOISE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      this.scene = this.target(1, true); this.sky = this.target(2); this.milk = this.target(3); this.fit(this.sky, 2, 2); this.fit(this.milk, 2, 2); this.S = null; this.lst = 1e9; this.pack = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack); gl.bufferData(gl.PIXEL_PACK_BUFFER, 64, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.sync = null; this.ok = true;
+      this.scene = this.target(1, true); this.sky = this.target(2); this.milk = this.target(3); this.fit(this.sky, 2, 2); this.fit(this.milk, 2, 2); this.S = null; this.lst = 1e9; this.pack = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack); gl.bufferData(gl.PIXEL_PACK_BUFFER, 2048, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.sync = null; this.ok = true;
       stars().then(c => { if (!c || !this.ok) return; const vao = (data, size, step) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); let o = 0; size.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, size.reduce((a, b) => a + b) * 4, o); if (step) gl.vertexAttribDivisor(i, 1); o += n * 4; }); gl.bindVertexArray(this.none); return v; }; this.S = { n: c.n, m: c.m, p: vao(c.P, [3, 2]), q: vao(c.Q, [3, 3], true) }; });
     } catch (e) { console.error('Skylight sky:', e.message); this.ok = false; }
   }
@@ -246,7 +247,7 @@ export class Sky {
     if (L.storm > .4 && !o.still && o.ms > this.next) { this.flash = 1; const x = .16 + Math.random() * .68, y = .62 + Math.random() * .2; this.flashAt = [x, y]; this.bolt = [x, Math.random() * 90, 1, y]; this.next = o.ms + (Math.random() < .3 ? 260 : 2600 + Math.random() * 6500); this.onflash?.(); } this.flash *= Math.exp(-o.dt * 6); this.bolt[2] = this.flash * (.55 + .45 * Math.sin(o.ms / 23)) + this.flash * .3;
     if (night > .7 && L.cov < .55 && !o.still) { if (!this.met && o.ms > this.metAt) { if (this.metAt) this.met = { t: 0, v: [(.12 + Math.random() * .7) * asp, .58 + Math.random() * .28, (Math.random() < .5 ? -1 : 1) * (.12 + Math.random() * .16), -.09 - Math.random() * .12] }; this.metAt = o.ms + 7000 + Math.random() * 16000; } if (this.met && (this.met.t += dt * 1.25) > 1.34) this.met = null; } else this.met = null;
     this.tint = [mid, shade, L.cov, g]; const grim = x => dim(gray(x, over * .62), 1 - g * .5);
-    if (!this.ok) { cv.style.background = 'linear-gradient(' + [zen, mid, low, hor].map(grim).map(css) + ')'; this.top = grim(zen).map(x => Math.sqrt(clamp(x)) * 255); return; }
+    if (!this.ok) { cv.style.background = 'linear-gradient(' + [zen, mid, low, hor].map(grim).map(css) + ')'; this.top = grim(zen).map(x => Math.sqrt(clamp(x)) * 255); this.low = grim(hor).map(x => Math.sqrt(clamp(x)) * 255); return; }
     const tt = o.still ? 40 : o.ms / 1000 % 3600, F = [...this.flashAt, this.flash * (.7 + .3 * Math.sin(o.ms / 17))], fresh = this.size(), px = this.scale, tilt = this.tilt, U = { uAsp: asp, uTime: tt, uTilt: tilt, uNoise: 0, uScene: 1, uStars: 2, uMilk: 3, uDpr: px };
     // 1. air and cloud, at a lower resolution, every second frame
     if (fresh || o.still || this.n++ % (o.eco ? 3 : 2) === 0) {
@@ -264,15 +265,16 @@ export class Sky {
     }
     // 3. land, light, glass and weather
     this.into(null, this.B); const fx = Math.min(1, o.fx * 1.2);
-    this.set(this.B, { ...U, uRain: L.rain * fx, uSnow: L.snow * fx, uGlass: o.fx, uFog: L.fog, uNight: night, uSight: see ? sight : 0, uFrost: o.frost, uSlant: clamp(L.wind / 90, -.55, .55), uWhite: L.white, uMoonR: 37 / cv.clientHeight, uPhase: H.ph * R, uMoonOn: sst(-1, 5, H.moon.el) * mix(1, .35, day), uSunOn: sst(-1.6, .6, e), uPx: cv.height / px * Math.min(px, 1.6), uSunP: s.uv, uMoonP: [m.uv[0], m.uv[1]], uHill: [.012, .022, .05].map((x, i) => mix(x, mix([.030, .055, .088][i], [.028, .066, .046][i], sst(4, 16, v.T)), day)), uLit: litC, uGlow: glow, uFlash: F, uBolt: this.bolt, uMet: this.met?.v ?? [0, 0, 0, 0], uMetT: this.met?.t ?? 0, uRays: o.eco ? 0 : day * sst(.12, .35, L.cov) * (1 - sst(.82, .97, L.cov)) * sst(34, 12, e) * sst(-3, 2, e) * (1 - g), uHalo: day * sst(.12, .3, L.cov) * (1 - sst(.45, .75, L.cov)) * sst(3, -8, v.T) * sst(2, 8, e), uIce: L.ice * o.fx, uGround: Object.keys(GROUNDS).indexOf(o.ground), uLook: Object.keys(LOOKS).indexOf(o.look) });
+    this.set(this.B, { ...U, uRain: L.rain * fx, uSnow: L.snow * fx, uGlass: o.fx, uFog: L.fog, uNight: night, uSight: see ? sight : 0, uFrost: o.frost, uSlant: clamp(L.wind / 90, -.55, .55), uWhite: L.white, uMoonR: 37 / cv.clientHeight, uPhase: H.ph * R, uMoonOn: sst(-1, 5, H.moon.el) * mix(1, .35, day), uSunOn: sst(-1.6, .6, e), uPx: cv.height / px * Math.min(px, 1.6), uSunP: s.uv, uMoonP: [m.uv[0], m.uv[1]], uHill: [.012, .022, .05].map((x, i) => mix(x, mix([.030, .055, .088][i], [.028, .066, .046][i], sst(4, 16, v.T)), day)), uLit: litC, uGlow: glow, uFlash: F, uBolt: this.bolt, uMet: this.met?.v ?? [0, 0, 0, 0], uMetT: this.met?.t ?? 0, uRays: o.eco ? 0 : day * sst(.12, .35, L.cov) * (1 - sst(.82, .97, L.cov)) * sst(34, 12, e) * sst(-3, 2, e) * (1 - g), uHalo: day * sst(.12, .3, L.cov) * (1 - sst(.45, .75, L.cov)) * sst(3, -8, v.T) * sst(2, 8, e), uIce: L.ice * o.fx, uEnd: this.ends ? [120 / cv.clientHeight, 44 / cv.clientHeight] : [0, 0], uTopC: this.ends?.[0] ?? [0, 0, 0], uLowC: this.ends?.[1] ?? [0, 0, 0], uGround: Object.keys(GROUNDS).indexOf(o.ground), uLook: Object.keys(LOOKS).indexOf(o.look) });
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.peek(o.ms);
     // If this phone cannot keep up, draw fewer pixels. If fewer pixels do not help, iOS itself is holding the pace (Low Power Mode): then the full picture comes back.
     this.cost = mix(this.cost, o.dt * 1000, .05); if (this.n > 90 && !this.capped && this.cost > 21 && o.ms - this.slowAt > 2600) { this.slowAt = o.ms; if (this.was && this.cost > this.was * .9) { this.scale = this.full; this.capped = true; } else if (this.scale > 1.05) { this.was = this.cost; this.scale = Math.max(1, this.scale - .35); } }
   }
   // The colour of the sky under the status bar, read back without making the phone wait. The page takes it, so iOS's veil round the Dynamic Island has the colour of the sky.
   peek(ms) {
-    const { gl, cv } = this, n = 16; if (this.sync) { const r = gl.clientWaitSync(this.sync, 0, 0); if (r !== gl.ALREADY_SIGNALED && r !== gl.CONDITION_SATISFIED) return; gl.deleteSync(this.sync); this.sync = null; const a = new Uint8Array(n * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); const c = [0, 0, 0]; for (let i = 0; i < n * 4; i++) if (i % 4 < 3) c[i % 4] += a[i] / n; this.top = c; }
-    if (ms - (this.peekAt || -1e9) < 120) return; this.peekAt = ms; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack); gl.readPixels(Math.max(0, (cv.width >> 1) - 8), Math.max(0, cv.height - Math.round(46 * this.scale)), n, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    const { gl, cv } = this, n = 32, px = this.scale, rows = this.ends ? [cv.height - Math.round(128 * px), Math.round(50 * px)] : [cv.height - Math.round(46 * px), Math.round(20 * px)];   // from just inside the part that runs out into them
+    if (this.sync) { const r = gl.clientWaitSync(this.sync, 0, 0); if (r !== gl.ALREADY_SIGNALED && r !== gl.CONDITION_SATISFIED) return; gl.deleteSync(this.sync); this.sync = null; const a = new Uint8Array(2 * 5 * n * 4), m = o => { const c = [0, 0, 0]; for (let i = 0; i < 5 * n * 4; i++) if (i % 4 < 3) c[i % 4] += a[o + i] / n / 5; return c; }; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.top = m(0); this.low = m(5 * n * 4); }
+    if (ms - (this.peekAt || -1e9) < 120) return; this.peekAt = ms; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack); rows.forEach((y, k) => { for (let i = 0; i < 5; i++) gl.readPixels(Math.max(0, Math.round(cv.width * (.1 + .2 * i)) - n / 2), clamp(y, 0, cv.height - 1), n, 1, gl.RGBA, gl.UNSIGNED_BYTE, (k * 5 + i) * n * 4); }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   }
   quality(q) { this.scale = this.full = q === 'eco' ? 1.2 : Math.min(devicePixelRatio || 1, q === 'high' ? 3 : 2); this.cost = 16; this.n = 0; this.was = 0; this.capped = false; }
 }
