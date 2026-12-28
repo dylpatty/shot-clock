@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T16:59:16.847Z",
+  "updated": "2026-12-28T20:51:49.573Z",
   "season": 2027,
   "sources": {"salary":"Basketball-Reference","wingspan":"Crafted NBA and the NBA Draft Combine"},
   "players": {
@@ -10,7 +10,6 @@
     "3442": {"nm":"DeAndre Jordan","tid":"3","no":"6","pos":"C","pay":[[2027,3876529],[2028,4070355]],"gtd":7946884,"tm":"NO","wing":90,"wht":81.75},
     "3448": {"nm":"Brook Lopez","tid":"12","no":"11","pos":"C","pay":[[2027,9187500,"T"]],"gtd":9187500,"tm":"LAC","wing":89.5,"wht":83.25},
     "3975": {"nm":"Stephen Curry","tid":"9","no":"30","pos":"G","pay":[[2027,62587158],[2028,55700000],[2029,60156000,"P"]],"gtd":118287158,"tm":"GS","wing":75.5,"wht":74},
-    "3978": {"nm":"DeMar DeRozan","tid":"7","no":"10","pos":"G","pay":[[2027,2449421]],"gtd":2449421,"tm":"DEN","wing":81,"wht":77.5},
     "3992": {"nm":"James Harden","tid":"5","no":"1","pos":"G","pay":[[2027,30647619],[2028,32180000],[2029,33712381,"P"]],"gtd":62827619,"tm":"CLE","wing":82.75,"wht":76},
     "3995": {"nm":"Jrue Holiday","tid":"22","no":"5","pos":"G","pay":[[2027,34800000],[2028,37200000,"P"]],"gtd":34800000,"tm":"POR","wing":79,"wht":75.25},
     "4251": {"nm":"Paul George","tid":"2","no":"13","pos":"F","pay":[[2027,54126380],[2028,56586670,"P"]],"gtd":54126380,"tm":"BOS","wing":83.25,"wht":79.75},
